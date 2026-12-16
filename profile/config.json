@@ -1,0 +1,87 @@
+{
+  "username": "zaidbharde",
+  "shortName": "ZAID",
+  "role": "Engineering student building AI, security and full-stack projects",
+  "location": "NAVI MUMBAI, INDIA",
+  "photo": "avatar.jpg",
+  "about": [
+    { "message": "building FORESIGHT, real-time UPI fraud detection", "date": "2026-12-16" },
+    { "message": "learning cybersecurity, Linux and network fundamentals", "date": "2026-12-09" },
+    { "message": "shipped BAYORA, an AI security testing workbench", "date": "2026-11-24" },
+    { "message": "started building in public", "date": "2025-06-05" }
+  ],
+  "stack": [
+    "Python",
+    "Kotlin",
+    "Java",
+    "C++",
+    "8086 Assembly",
+    "Rust",
+    "TypeScript",
+    "JavaScript",
+    "React",
+    "Node.js",
+    "FastAPI",
+    "Flask",
+    "Linux",
+    "Bash",
+    "MySQL",
+    "Git"
+  ],
+  "projects": [
+    {
+      "name": "brainbox",
+      "url": "https://github.com/zaidbharde/brainbox",
+      "description": "All-in-one coding platform shell with a universal IDE, x86 Studio, Turbo C++ lab and Octave lab.",
+      "language": "TypeScript",
+      "tags": ["IDE", "React", "EdTech"]
+    },
+    {
+      "name": "BAYORA",
+      "url": "https://github.com/zaidbharde/BAYORA",
+      "description": "Synthetic-only AI security testing workbench with bounded, server-side fixtures.",
+      "language": "TypeScript",
+      "tags": ["AI Security", "Testing", "TypeScript"]
+    },
+    {
+      "name": "FORESIGHT",
+      "url": "https://github.com/zaidbharde/FORESIGHT",
+      "description": "Real-time UPI fraud detection with XGBoost, a hybrid rule engine and an Android app.",
+      "language": "Kotlin",
+      "tags": ["Machine Learning", "Android", "FinTech"]
+    },
+    {
+      "name": "ORBIT",
+      "url": "https://github.com/zaidbharde/ORBIT",
+      "description": "Rust-powered Linux terminal with workspaces, network tools and system monitoring.",
+      "language": "Rust",
+      "tags": ["Rust", "CLI", "Linux"]
+    }
+  ],
+  "links": [
+    { "name": "Instagram", "sub": "@zxidd09", "url": "https://www.instagram.com/zxidd09/", "icon": "siInstagram" },
+    { "name": "GitHub", "sub": "zaidbharde", "url": "https://github.com/zaidbharde", "icon": "siGithub" },
+    { "name": "LinkedIn", "sub": "Zaid Bharde", "url": "https://www.linkedin.com/in/zaid-bharde-472933334/", "icon": "line:in" },
+    { "name": "Email", "sub": "zaidbharde09@gmail.com", "url": "mailto:zaidbharde09@gmail.com", "icon": "siGmail" }
+  ],
+  "colors": {
+    "light": {
+      "bg": "#FBF3EC",
+      "border": "#EAD3CC",
+      "text": "#1E0B0C",
+      "muted": "#7A5E5A",
+      "accent": "#E1141A",
+      "levels": ["#F1E2DD", "#F7C6BF", "#F08A80", "#E1141A", "#9A0B10"],
+      "photoShades": ["#F9D6D1", "#F4A99F", "#EC6E66", "#DB2A2D", "#B81218", "#7E0A10", "#430609"]
+    },
+    "dark": {
+      "bg": "#140A0B",
+      "border": "#2E1A1C",
+      "text": "#FBF3EC",
+      "muted": "#A98F8B",
+      "accent": "#FF5A5E",
+      "levels": ["#24100F", "#5A0D12", "#9A1218", "#E1141A", "#FF5A5E"],
+      "photoShades": ["#3A1012", "#5A0D12", "#8E1118", "#C91419", "#E1141A", "#FF3B40", "#FF9A9D"]
+    }
+  }
+}

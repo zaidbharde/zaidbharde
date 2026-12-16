@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZAID - GitHub profile preview</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #e9e4df; color: #1e0b0c; }
+  header.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: #fff; border-bottom: 1px solid #d9d0c8; }
+  header.bar h1 { font-size: 16px; margin: 0; font-weight: 700; }
+  header.bar span { font-size: 12px; color: #7a5e5a; }
+  .modes { margin-left: auto; display: flex; gap: 8px; }
+  .modes button { font: inherit; font-size: 12px; padding: 6px 12px; border-radius: 8px; border: 1px solid #c9bcb2; background: #fbf3ec; color: #1e0b0c; cursor: pointer; }
+  .modes button[aria-pressed="true"] { background: #e1141a; border-color: #e1141a; color: #fff; }
+  main { padding: 24px 16px 60px; }
+  .mode { margin: 0 auto 36px; max-width: 930px; }
+  .mode h2 { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 10px 2px; color: #7a5e5a; }
+  .mode.dark h2 { color: #c9b6b2; }
+  .frame { border-radius: 12px; padding: 24px 25px; border: 1px solid #d9d0c8; background: #ffffff; }
+  .mode.dark .frame { background: #0d0d0d; border-color: #30363d; }
+  .readme { max-width: 880px; margin: 0 auto; text-align: center; line-height: 0; }
+  .readme .line { display: block; margin: 0 0 14px; }
+  .readme a { display: inline; line-height: 0; }
+  .readme img { max-width: 100%; height: auto; vertical-align: middle; }
+  body.only-light .mode.dark, body.only-dark .mode.light { display: none; }
+  footer.note { font-size: 11px; color: #7a5e5a; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>@zaidbharde profile preview</h1>
+  <span>GitHub README width: 880px</span>
+  <div class="modes">
+    <button data-mode="both" aria-pressed="true">Both</button>
+    <button data-mode="light" aria-pressed="false">Light</button>
+    <button data-mode="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+<main>
+  <section class="mode light">
+    <h2>light mode</h2>
+    <div class="frame"><div class="readme">
+      <div class="line"><img src="profile/cards/header-light.svg" style="width:100%" alt="ZAID - portrait and name in pixel squares"></div>
+      <div class="line"><img src="profile/cards/about-light.svg" style="width:100%" alt="Git log of recent work and learning"></div>
+      <div class="line"><img src="profile/cards/stack-light.svg" style="width:100%" alt="Tools: Python, Kotlin, Java, C++, 8086 Assembly, Rust, TypeScript, JavaScript, React, Node.js, FastAPI, Flask, Linux, Bash, MySQL, Git"></div>
+      <div class="line"><img src="profile/cards/stats-light.svg" style="width:49%" alt="GitHub stats: commits, pull requests, issues, stars and repositories"> <img src="profile/cards/languages-light.svg" style="width:49%" alt="Most used languages by code size"></div>
+      <div class="line"><img src="profile/cards/streak-light.svg" style="width:100%" alt="Contribution graph for the year with current streak and longest streak"></div>
+      <div class="line"><img src="profile/cards/projects-heading-light.svg" style="width:100%" alt="Projects"></div>
+      <div class="line"><a href="https://github.com/zaidbharde/brainbox"><img src="profile/cards/project-1-light.svg" style="width:49%" alt="brainbox: All-in-one coding platform shell with a universal IDE, x86 Studio, Turbo C++ lab and Octave lab."></a> <a href="https://github.com/zaidbharde/BAYORA"><img src="profile/cards/project-2-light.svg" style="width:49%" alt="BAYORA: Synthetic-only AI security testing workbench with bounded, server-side fixtures."></a></div>
+      <div class="line"><a href="https://github.com/zaidbharde/FORESIGHT"><img src="profile/cards/project-3-light.svg" style="width:49%" alt="FORESIGHT: Real-time UPI fraud detection with XGBoost, a hybrid rule engine and an Android app."></a> <a href="https://github.com/zaidbharde/ORBIT"><img src="profile/cards/project-4-light.svg" style="width:49%" alt="ORBIT: Rust-powered Linux terminal with workspaces, network tools and system monitoring."></a></div>
+      <div class="line"><a href="https://www.instagram.com/zxidd09/"><img src="profile/cards/link-1-light.svg" style="width:23%" alt="Instagram: @zxidd09"></a><a href="https://github.com/zaidbharde"><img src="profile/cards/link-2-light.svg" style="width:23%" alt="GitHub: zaidbharde"></a><a href="https://www.linkedin.com/in/zaid-bharde-472933334/"><img src="profile/cards/link-3-light.svg" style="width:23%" alt="LinkedIn: Zaid Bharde"></a><a href="mailto:zaidbharde09@gmail.com"><img src="profile/cards/link-4-light.svg" style="width:23%" alt="Email: zaidbharde09@gmail.com"></a></div>
+      <div class="line"><img src="profile/cards/footer-light.svg" style="width:100%" alt="git push origin main - Everything up-to-date"></div>
+    </div></div>
+  </section>
+  <section class="mode dark">
+    <h2>dark mode</h2>
+    <div class="frame"><div class="readme">
+      <div class="line"><img src="profile/cards/header-dark.svg" style="width:100%" alt="ZAID - portrait and name in pixel squares"></div>
+      <div class="line"><img src="profile/cards/about-dark.svg" style="width:100%" alt="Git log of recent work and learning"></div>
+      <div class="line"><img src="profile/cards/stack-dark.svg" style="width:100%" alt="Tools: Python, Kotlin, Java, C++, 8086 Assembly, Rust, TypeScript, JavaScript, React, Node.js, FastAPI, Flask, Linux, Bash, MySQL, Git"></div>
+      <div class="line"><img src="profile/cards/stats-dark.svg" style="width:49%" alt="GitHub stats: commits, pull requests, issues, stars and repositories"> <img src="profile/cards/languages-dark.svg" style="width:49%" alt="Most used languages by code size"></div>
+      <div class="line"><img src="profile/cards/streak-dark.svg" style="width:100%" alt="Contribution graph for the year with current streak and longest streak"></div>
+      <div class="line"><img src="profile/cards/projects-heading-dark.svg" style="width:100%" alt="Projects"></div>
+      <div class="line"><a href="https://github.com/zaidbharde/brainbox"><img src="profile/cards/project-1-dark.svg" style="width:49%" alt="brainbox: All-in-one coding platform shell with a universal IDE, x86 Studio, Turbo C++ lab and Octave lab."></a> <a href="https://github.com/zaidbharde/BAYORA"><img src="profile/cards/project-2-dark.svg" style="width:49%" alt="BAYORA: Synthetic-only AI security testing workbench with bounded, server-side fixtures."></a></div>
+      <div class="line"><a href="https://github.com/zaidbharde/FORESIGHT"><img src="profile/cards/project-3-dark.svg" style="width:49%" alt="FORESIGHT: Real-time UPI fraud detection with XGBoost, a hybrid rule engine and an Android app."></a> <a href="https://github.com/zaidbharde/ORBIT"><img src="profile/cards/project-4-dark.svg" style="width:49%" alt="ORBIT: Rust-powered Linux terminal with workspaces, network tools and system monitoring."></a></div>
+      <div class="line"><a href="https://www.instagram.com/zxidd09/"><img src="profile/cards/link-1-dark.svg" style="width:23%" alt="Instagram: @zxidd09"></a><a href="https://github.com/zaidbharde"><img src="profile/cards/link-2-dark.svg" style="width:23%" alt="GitHub: zaidbharde"></a><a href="https://www.linkedin.com/in/zaid-bharde-472933334/"><img src="profile/cards/link-3-dark.svg" style="width:23%" alt="LinkedIn: Zaid Bharde"></a><a href="mailto:zaidbharde09@gmail.com"><img src="profile/cards/link-4-dark.svg" style="width:23%" alt="Email: zaidbharde09@gmail.com"></a></div>
+      <div class="line"><img src="profile/cards/footer-dark.svg" style="width:100%" alt="git push origin main - Everything up-to-date"></div>
+    </div></div>
+  </section>
+</main>
+<script>
+  const buttons = [...document.querySelectorAll('.modes button')];
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.body.classList.remove('only-light', 'only-dark');
+    if (b.dataset.mode === 'light') document.body.classList.add('only-light');
+    if (b.dataset.mode === 'dark') document.body.classList.add('only-dark');
+  }));
+</script>
+</body>
+</html>
