@@ -143,11 +143,11 @@ function motion(T, extra = '') {
   return (
     `@media (prefers-reduced-motion: no-preference){` +
     `.pop,.flip,.drop,.hot,.nl,.bfill{transform-box:fill-box;transform-origin:center}` +
-    `@keyframes pop{0%{opacity:0;transform:scale(.2)}4%{opacity:1;transform:scale(1.14)}6%{opacity:1;transform:scale(1)}76%{opacity:1;transform:scale(1)}80%{opacity:0;transform:scale(.2)}100%{opacity:0;transform:scale(.2)}}` +
-    `@keyframes rise{0%{opacity:0;transform:translateY(10px)}5%{opacity:1;transform:translateY(0)}76%{opacity:1;transform:translateY(0)}80%{opacity:0;transform:translateY(-6px)}100%{opacity:0;transform:translateY(-6px)}}` +
-    `@keyframes drop{0%{opacity:0;transform:translateY(-46px)}4%{opacity:1;transform:translateY(5px)}6%{opacity:1;transform:translateY(0)}76%{opacity:1;transform:translateY(0)}80%{opacity:0;transform:translateY(-30px)}100%{opacity:0;transform:translateY(-30px)}}` +
-    `@keyframes flip{0%{opacity:0;transform:scaleX(.05) scaleY(.7)}5%{opacity:1;transform:scaleX(1.1) scaleY(1.04)}7%{opacity:1;transform:scaleX(1) scaleY(1)}76%{opacity:1;transform:scaleX(1) scaleY(1)}80%{opacity:0;transform:scaleX(.05) scaleY(.7)}100%{opacity:0;transform:scaleX(.05) scaleY(.7)}}` +
-    `.pop{animation:pop ${T}s linear both}.rise{animation:rise ${T}s linear both}.drop{animation:drop ${T}s linear both}.flip{animation:flip ${T}s linear both}` +
+    `@keyframes pop{0%{opacity:0;transform:scale(.2)}4%{opacity:1;transform:scale(1.14)}6%{opacity:1;transform:scale(1)}96%{opacity:1;transform:scale(1)}98%{opacity:0;transform:scale(.2)}100%{opacity:0;transform:scale(.2)}}` +
+    `@keyframes rise{0%{opacity:0;transform:translateY(10px)}5%{opacity:1;transform:translateY(0)}96%{opacity:1;transform:translateY(0)}98%{opacity:0;transform:translateY(-6px)}100%{opacity:0;transform:translateY(-6px)}}` +
+    `@keyframes drop{0%{opacity:0;transform:translateY(-46px)}4%{opacity:1;transform:translateY(5px)}6%{opacity:1;transform:translateY(0)}96%{opacity:1;transform:translateY(0)}98%{opacity:0;transform:translateY(-30px)}100%{opacity:0;transform:translateY(-30px)}}` +
+    `@keyframes flip{0%{opacity:0;transform:scaleX(.05) scaleY(.7)}5%{opacity:1;transform:scaleX(1.1) scaleY(1.04)}7%{opacity:1;transform:scaleX(1) scaleY(1)}96%{opacity:1;transform:scaleX(1) scaleY(1)}98%{opacity:0;transform:scaleX(.05) scaleY(.7)}100%{opacity:0;transform:scaleX(.05) scaleY(.7)}}` +
+    `.pop{animation:pop ${T}s linear infinite both}.rise{animation:rise ${T}s linear infinite both}.drop{animation:drop ${T}s linear infinite both}.flip{animation:flip ${T}s linear infinite both}` +
     extra +
     `}`
   );
@@ -220,125 +220,51 @@ const PIXEL = {
   '-': ['.....', '.....', '.....', '#####', '.....', '.....', '.....'],
 };
 
-// ---------------------------------------------------------------- photo grid (header)
+// ---------------------------------------------------------------- portrait + name grid (header)
 
-async function photoGrid() {
-  const N = 40;
+const MOBILE_HEADER_QUERY = '(max-width: 720px)';
+
+async function portraitData() {
   const src = path.join(here, config.photo);
   const meta = await sharp(src).metadata();
-  let crop = config.photoCrop;
-  if (!crop) {
-    const s = Math.min(meta.width, meta.height);
-    crop = { left: Math.floor((meta.width - s) / 2), top: Math.floor((meta.height - s) / 2), width: s, height: s };
-  }
-  const { data } = await sharp(src).extract(crop).resize(N, N, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  const n = N * N;
-  const px = (i) => [data[i * 3], data[i * 3 + 1], data[i * 3 + 2]];
-  const bgLike = (i) => {
-    const [R, G, B] = px(i);
-    return R > 1.65 * G && R > 1.45 * B && R - G > 10 && G < 110;
-  };
-  // flood fill background from the border
-  const isBg = new Uint8Array(n);
-  const stack = [];
-  const push = (x, y) => {
-    const i = y * N + x;
-    if (!isBg[i] && bgLike(i)) {
-      isBg[i] = 1;
-      stack.push(i);
-    }
-  };
-  for (let x = 0; x < N; x++) {
-    push(x, 0);
-    push(x, N - 1);
-  }
-  for (let y = 0; y < N; y++) {
-    push(0, y);
-    push(N - 1, y);
-  }
-  while (stack.length) {
-    const i = stack.pop();
-    const x = i % N;
-    const y = (i / N) | 0;
-    if (x > 0) push(x - 1, y);
-    if (x < N - 1) push(x + 1, y);
-    if (y > 0) push(x, y - 1);
-    if (y < N - 1) push(x, y + 1);
-  }
-  // luminance of the face, contrast stretched
-  const lum = new Float32Array(n);
-  const values = [];
-  for (let i = 0; i < n; i++) {
-    const [R, G, B] = px(i);
-    lum[i] = 0.299 * R + 0.587 * G + 0.114 * B;
-    if (!isBg[i]) values.push(lum[i]);
-  }
-  values.sort((a, b) => a - b);
-  const lo = values[Math.floor(values.length * 0.03)] ?? 0;
-  const hi = values[Math.floor(values.length * 0.97)] ?? 255;
-  const grid = [];
-  for (let y = 0; y < N; y++) {
-    const row = [];
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      if (isBg[i]) {
-        row.push(-1);
-      } else {
-        let t = (lum[i] - lo) / Math.max(1, hi - lo);
-        t = Math.min(1, Math.max(0, t));
-        t = Math.pow(t, 0.85);
-        row.push(Math.round(t * 6)); // 0 = dark, 6 = bright
-      }
-    }
-    grid.push(row);
-  }
-  return grid;
+  // Keep the full 2:3 portrait: no crop, no pixelation. 600x900 is enough for 2x displays.
+  return sharp(src)
+    .resize(600, Math.round((600 * meta.height) / meta.width), { fit: 'fill' })
+    .jpeg({ quality: 86, chromaSubsampling: '4:4:4' })
+    .toBuffer();
 }
 
-async function headerCard(mode, photo) {
-  const c = config.colors[mode];
-  const T = 12;
+function portraitFrame(card, x, y, w, h, photoUri) {
+  const c = card.c;
+  const pad = 8;
+  card.defs.push(`<clipPath id="portraitClip"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22"/></clipPath>`);
+  return (
+    `<g class="rise" style="animation-delay:.1s">` +
+      `<rect x="${x - pad}" y="${y - pad}" width="${w + pad * 2}" height="${h + pad * 2}" rx="30" fill="${c.levels[0]}" stroke="${c.border}" stroke-width="2"/>` +
+      `<image href="${photoUri}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" clip-path="url(#portraitClip)"/>` +
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="none" stroke="${c.border}" stroke-width="2"/>` +
+      `<rect class="pop" x="${x - pad}" y="${y - pad}" width="18" height="18" rx="5" fill="${c.accent}" style="animation-delay:.2s"/>` +
+      `<rect class="pop" x="${x + w + pad - 18}" y="${y + h + pad - 18}" width="18" height="18" rx="5" fill="${c.accent}" style="animation-delay:.3s"/>` +
+    `</g>`
+  );
+}
+
+function nameGrid(card, { nx0, ny0, nCell, nGap, T }) {
+  const c = card.c;
   const L = c.levels;
-  const card = new Card(1280, 420, mode);
-  card.css.push(motion(T));
-
-  // left: photo as 40x40 squares
-  const px0 = 48,
-    py0 = 50,
-    step = 8,
-    cell = 6.4;
-  const rnd = rngFrom(config.username + '-photo');
-  for (let y = 0; y < 40; y++) {
-    for (let x = 0; x < 40; x++) {
-      const v = photo[y][x];
-      const shadeIdx = v < 0 ? -1 : mode === 'dark' ? v : 6 - v;
-      const fill = v < 0 ? c.levels[0] : c.photoShades[shadeIdx];
-      const delay = r(0.15 + (x * 0.012 + y * 0.006) * 1.1);
-      const op = v < 0 ? 0.55 : 1;
-      card.add(
-        `<rect class="pop" x="${r(px0 + x * step)}" y="${r(py0 + y * step)}" width="${cell}" height="${cell}" rx="1.6" fill="${fill}" opacity="${op}" style="animation-delay:${delay}s"/>`
-      );
-    }
-  }
-
-  // right: name grid in 5x7 pixel font
   const name = (config.shortName || config.username).toUpperCase().slice(0, 8);
   const letters = [...name].map((ch) => PIXEL[ch] || PIXEL[' ']);
   const cols = letters.length * 5 + (letters.length - 1);
   const pad = 2;
-  const nCell = 12;
-  const nGap = 2.5;
   const nStep = nCell + nGap;
-  const nx0 = 420;
-  const ny0 = 86;
   const nameW = (cols + pad * 2) * nStep - nGap;
   const nameH = 7 * nStep - nGap;
   card.css.push(
     `@media (prefers-reduced-motion: no-preference){` +
-      `@keyframes nl{0%,8%{fill:${L[1]};opacity:.55;transform:scale(.72)}12%{fill:${L[4]};opacity:1;transform:scale(1.4)}16%,76%{fill:${L[4]};opacity:1;transform:scale(1)}80%,100%{fill:${L[1]};opacity:.55;transform:scale(.72)}}` +
-      `.nl{animation:nl ${T}s linear both}` +
+      `@keyframes nl{0%,8%{fill:${L[1]};opacity:.55;transform:scale(.72)}12%{fill:${L[4]};opacity:1;transform:scale(1.4)}16%,96%{fill:${L[4]};opacity:1;transform:scale(1)}98%,100%{fill:${L[1]};opacity:.55;transform:scale(.72)}}` +
+      `.nl{animation:nl ${T}s linear infinite both}` +
       `@keyframes sweep{0%,30%{opacity:0;transform:translateX(0)}33%{opacity:.6}49%{transform:translateX(${nameW + 40}px);opacity:.5}52%,100%{opacity:0;transform:translateX(${nameW + 40}px)}}` +
-      `.sweep{animation:sweep ${T}s linear both}` +
+      `.sweep{animation:sweep ${T}s linear infinite both}` +
       `}`
   );
   const letterAt = new Map();
@@ -357,16 +283,16 @@ async function headerCard(mode, photo) {
       const y = ny0 + row * nStep;
       const key = `${gx},${row}`;
       if (letterAt.has(key)) {
-        const delay = r(0.8 + (gx + pad) * 0.066);
+        const delay = r(0.8 + (gx + pad) * 0.05);
         nameParts.push(
-          `<rect class="nl" x="${r(x)}" y="${r(y)}" width="${nCell}" height="${nCell}" rx="2.6" fill="${L[4]}" style="animation-delay:${delay}s"/>`
+          `<rect class="nl" x="${r(x)}" y="${r(y)}" width="${nCell}" height="${nCell}" rx="${r(nCell * 0.22)}" fill="${L[4]}" style="animation-delay:${delay}s"/>`
         );
       } else {
         const roll = nrnd();
         const lvl = roll < 0.55 ? 0 : 1;
         const delay = r(0.1 + ((gx + pad) * 0.03 + row * 0.012));
         nameParts.push(
-          `<rect class="pop" x="${r(x)}" y="${r(y)}" width="${nCell}" height="${nCell}" rx="2.6" fill="${L[lvl]}" style="animation-delay:${delay}s"/>`
+          `<rect class="pop" x="${r(x)}" y="${r(y)}" width="${nCell}" height="${nCell}" rx="${r(nCell * 0.22)}" fill="${L[lvl]}" style="animation-delay:${delay}s"/>`
         );
       }
     }
@@ -378,15 +304,58 @@ async function headerCard(mode, photo) {
   card.add(
     `<rect class="sweep" x="${r(nx0 - 55)}" y="${r(ny0 - 12)}" width="110" height="${r(nameH + 24)}" rx="10" fill="url(#sweepGrad)" opacity="0"/>`
   );
+  return { nameW, nameH };
+}
 
-  // role and location
-  card.add(card.text(nx0, 248, config.role, { size: 21, weight: 700, fill: c.text, cls: 'rise', style: 'animation-delay:1.4s' }));
-  card.add(card.text(nx0, 288, config.location, { size: 15, fill: c.muted, ls: 2.5, cls: 'rise', style: 'animation-delay:1.7s' }));
-  // accent square marker next to location
-  card.add(`<rect x="${nx0}" y="303" width="11" height="11" rx="2.5" fill="${c.accent}" class="pop" style="animation-delay:1.9s"/>`);
-  card.add(card.text(nx0 + 20, 313, `@${config.username}`, { size: 14, fill: c.muted, cls: 'rise', style: 'animation-delay:1.95s' }));
+async function headerCard(mode, photoUri) {
+  const c = config.colors[mode];
+  const T = 12;
+  const card = new Card(1280, 680, mode);
+  card.css.push(motion(T));
 
-  return { svg: await card.finish(`${name} - GitHub profile header`), w: 1280, h: 420 };
+  // left: full 2:3 portrait, actual photograph
+  card.add(portraitFrame(card, 64, 52, 384, 576, photoUri));
+
+  // right: name + intro, vertically balanced with the portrait
+  const nx = 520;
+  card.add(card.text(nx, 166, '// whoami', { size: 16, fill: c.muted, ls: 0.5, cls: 'rise', style: 'animation-delay:.1s' }));
+  nameGrid(card, { nx0: nx, ny0: 196, nCell: 14, nGap: 3, T });
+
+  const lines = wrapText(config.role, 38, 2);
+  lines.forEach((line, i) => {
+    card.add(card.text(nx, 390 + i * 40, line, { size: 30, weight: 700, fill: c.text, cls: 'rise', style: `animation-delay:${r(1.4 + i * 0.12)}s` }));
+  });
+  card.add(card.text(nx, 498, config.location, { size: 18, fill: c.muted, ls: 3, cls: 'rise', style: 'animation-delay:1.7s' }));
+  card.add(`<rect x="${nx}" y="514" width="12" height="12" rx="3" fill="${c.accent}" class="pop" style="animation-delay:1.9s"/>`);
+  card.add(card.text(nx + 22, 526, `@${config.username}`, { size: 17, fill: c.muted, cls: 'rise', style: 'animation-delay:1.95s' }));
+
+  return { svg: await card.finish('Full portrait and introduction'), w: 1280, h: 680 };
+}
+
+async function headerMobileCard(mode, photoUri) {
+  const c = config.colors[mode];
+  const T = 12;
+  const card = new Card(640, 1040, mode);
+  card.css.push(motion(T));
+
+  // stacked layout for narrow screens: portrait above, intro below
+  card.add(portraitFrame(card, 128, 44, 384, 576, photoUri));
+
+  card.add(card.text(320, 674, '// whoami', { size: 15, fill: c.muted, ls: 0.5, anchor: 'middle', cls: 'rise', style: 'animation-delay:.1s' }));
+  nameGrid(card, { nx0: 125.5, ny0: 696, nCell: 12, nGap: 2.5, T });
+
+  const lines = wrapText(config.role, 34, 2);
+  lines.forEach((line, i) => {
+    card.add(card.text(320, 858 + i * 36, line, { size: 27, weight: 700, fill: c.text, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(1.4 + i * 0.12)}s` }));
+  });
+  card.add(card.text(320, 952, config.location, { size: 19, fill: c.muted, ls: 2.5, anchor: 'middle', cls: 'rise', style: 'animation-delay:1.7s' }));
+  const handle = `@${config.username}`;
+  const handleW = handle.length * 10.4;
+  const hx = (640 - (12 + 10 + handleW)) / 2;
+  card.add(`<rect x="${r(hx)}" y="974" width="12" height="12" rx="3" fill="${c.accent}" class="pop" style="animation-delay:1.9s"/>`);
+  card.add(card.text(r(hx + 22), 986, handle, { size: 17, fill: c.muted, cls: 'rise', style: 'animation-delay:1.95s' }));
+
+  return { svg: await card.finish('Full portrait and introduction'), w: 640, h: 1040 };
 }
 
 // ---------------------------------------------------------------- about card
@@ -661,8 +630,8 @@ async function streakCard(mode, data, isSample) {
   card.css.push(
     motion(
       T,
-      `@keyframes hot{0%,2%{opacity:.28;transform:scale(.72)}6%{opacity:1;transform:scale(1.45)}10%,76%{opacity:1;transform:scale(1)}80%,100%{opacity:.28;transform:scale(.72)}}` +
-        `.hot{animation:hot ${T}s linear both}`
+      `@keyframes hot{0%,2%{opacity:.28;transform:scale(.72)}6%{opacity:1;transform:scale(1.45)}10%,96%{opacity:1;transform:scale(1)}98%,100%{opacity:.28;transform:scale(.72)}}` +
+        `.hot{animation:hot ${T}s linear infinite both}`
     )
   );
   card.add(card.text(44, 46, '// contribution graph', { size: 15, fill: c.muted, ls: 0.5 }));
@@ -943,11 +912,21 @@ function pic(name, width, alt) {
   );
 }
 
+function headerPic(alt) {
+  return (
+    `<picture>\n` +
+    `  <source media="${MOBILE_HEADER_QUERY} and (prefers-color-scheme: dark)" srcset="profile/cards/header-mobile-dark.svg">\n` +
+    `  <source media="${MOBILE_HEADER_QUERY}" srcset="profile/cards/header-mobile-light.svg">\n` +
+    `  <source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg">\n` +
+    `  <img src="profile/cards/header-light.svg" width="100%" alt="${esc(alt)}">\n</picture>`
+  );
+}
+
 function buildReadme() {
   const a = cardFiles;
   const center = (s) => `<p align="center">\n${s}\n</p>`;
   const parts = [];
-  parts.push(pic('header', '100%', a.header.alt));
+  parts.push(headerPic(a.header.alt));
   parts.push('');
   parts.push(pic('about', '100%', a.about.alt));
   parts.push('');
@@ -1023,6 +1002,14 @@ async function writePreview() {
   .readme .line { display: block; margin: 0 0 14px; }
   .readme a { display: inline; line-height: 0; }
   .readme img { max-width: 100%; height: auto; vertical-align: middle; }
+  .readme picture { display: block; }
+  @media (max-width: 520px) {
+    header.bar { flex-wrap: wrap; gap: 10px 12px; padding: 12px 16px; }
+    header.bar span { display: none; }
+    header.bar h1 { font-size: 14px; }
+    .modes { margin-left: 0; width: 100%; }
+    .modes button { flex: 1; }
+  }
   body.only-light .mode.dark, body.only-dark .mode.light { display: none; }
   footer.note { font-size: 11px; color: #7a5e5a; text-align: center; margin-top: 8px; }
 </style>
@@ -1045,7 +1032,12 @@ ${['light', 'dark']
     <div class="frame"><div class="readme">
 ${layout
   .map((it) => {
-    const img = (c) => `<img src="profile/cards/${c.name}-${mode}.svg" style="width:${c.w}" alt="${esc(c.alt)}">`;
+    const img = (c) => {
+      if (c.name === 'header') {
+        return `<picture><source media="${MOBILE_HEADER_QUERY}" srcset="profile/cards/header-mobile-${mode}.svg"><img src="profile/cards/header-${mode}.svg" style="width:${c.w}" alt="${esc(c.alt)}"></picture>`;
+      }
+      return `<img src="profile/cards/${c.name}-${mode}.svg" style="width:${c.w}" alt="${esc(c.alt)}">`;
+    };
     if (it.row) {
       const items = it.row.map((c) => (c.href ? `<a href="${esc(c.href)}">${img(c)}</a>` : img(c)));
       const sep = it.links ? '' : ' ';
@@ -1078,10 +1070,10 @@ ${layout
 
 await mkdir(cardsDir, { recursive: true });
 const { data, isSample } = await loadData();
-const photo = await photoGrid();
+const photoUri = `data:image/jpeg;base64,${(await portraitData()).toString('base64')}`;
 
 const alts = {
-  header: `${config.shortName} - portrait and name in pixel squares`,
+  header: `${config.shortName} - full portrait and introduction`,
   about: 'Git log of recent work and learning',
   stack: `Tools: ${config.stack.join(', ')}`,
   stats: 'GitHub stats: commits, pull requests, issues, stars and repositories',
@@ -1092,7 +1084,8 @@ const alts = {
 };
 
 const builders = [
-  ['header', (m) => headerCard(m, photo)],
+  ['header', (m) => headerCard(m, photoUri)],
+  ['header-mobile', (m) => headerMobileCard(m, photoUri)],
   ['about', (m) => aboutCard(m)],
   ['stack', (m) => stackCard(m)],
   ['stats', (m) => statsCard(m, data, isSample)],

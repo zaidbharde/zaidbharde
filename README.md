@@ -1,6 +1,8 @@
 <picture>
+  <source media="(max-width: 720px) and (prefers-color-scheme: dark)" srcset="profile/cards/header-mobile-dark.svg">
+  <source media="(max-width: 720px)" srcset="profile/cards/header-mobile-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg">
-  <img src="profile/cards/header-light.svg" width="100%" alt="ZAID - portrait and name in pixel squares">
+  <img src="profile/cards/header-light.svg" width="100%" alt="ZAID - full portrait and introduction">
 </picture>
 
 <picture>

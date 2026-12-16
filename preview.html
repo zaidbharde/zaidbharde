@@ -24,6 +24,14 @@
   .readme .line { display: block; margin: 0 0 14px; }
   .readme a { display: inline; line-height: 0; }
   .readme img { max-width: 100%; height: auto; vertical-align: middle; }
+  .readme picture { display: block; }
+  @media (max-width: 520px) {
+    header.bar { flex-wrap: wrap; gap: 10px 12px; padding: 12px 16px; }
+    header.bar span { display: none; }
+    header.bar h1 { font-size: 14px; }
+    .modes { margin-left: 0; width: 100%; }
+    .modes button { flex: 1; }
+  }
   body.only-light .mode.dark, body.only-dark .mode.light { display: none; }
   footer.note { font-size: 11px; color: #7a5e5a; text-align: center; margin-top: 8px; }
 </style>
@@ -42,7 +50,7 @@
   <section class="mode light">
     <h2>light mode</h2>
     <div class="frame"><div class="readme">
-      <div class="line"><img src="profile/cards/header-light.svg" style="width:100%" alt="ZAID - portrait and name in pixel squares"></div>
+      <div class="line"><picture><source media="(max-width: 720px)" srcset="profile/cards/header-mobile-light.svg"><img src="profile/cards/header-light.svg" style="width:100%" alt="ZAID - full portrait and introduction"></picture></div>
       <div class="line"><img src="profile/cards/about-light.svg" style="width:100%" alt="Git log of recent work and learning"></div>
       <div class="line"><img src="profile/cards/stack-light.svg" style="width:100%" alt="Tools: Python, Kotlin, Java, C++, 8086 Assembly, Rust, TypeScript, JavaScript, React, Node.js, FastAPI, Flask, Linux, Bash, MySQL, Git"></div>
       <div class="line"><img src="profile/cards/stats-light.svg" style="width:49%" alt="GitHub stats: commits, pull requests, issues, stars and repositories"> <img src="profile/cards/languages-light.svg" style="width:49%" alt="Most used languages by code size"></div>
@@ -57,7 +65,7 @@
   <section class="mode dark">
     <h2>dark mode</h2>
     <div class="frame"><div class="readme">
-      <div class="line"><img src="profile/cards/header-dark.svg" style="width:100%" alt="ZAID - portrait and name in pixel squares"></div>
+      <div class="line"><picture><source media="(max-width: 720px)" srcset="profile/cards/header-mobile-dark.svg"><img src="profile/cards/header-dark.svg" style="width:100%" alt="ZAID - full portrait and introduction"></picture></div>
       <div class="line"><img src="profile/cards/about-dark.svg" style="width:100%" alt="Git log of recent work and learning"></div>
       <div class="line"><img src="profile/cards/stack-dark.svg" style="width:100%" alt="Tools: Python, Kotlin, Java, C++, 8086 Assembly, Rust, TypeScript, JavaScript, React, Node.js, FastAPI, Flask, Linux, Bash, MySQL, Git"></div>
       <div class="line"><img src="profile/cards/stats-dark.svg" style="width:49%" alt="GitHub stats: commits, pull requests, issues, stars and repositories"> <img src="profile/cards/languages-dark.svg" style="width:49%" alt="Most used languages by code size"></div>
