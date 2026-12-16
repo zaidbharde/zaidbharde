@@ -4,6 +4,7 @@
   "role": "Engineering student building AI, security and full-stack projects",
   "location": "NAVI MUMBAI, INDIA",
   "photo": "portrait.jpg",
+  "dotPortrait": "../assets/zaid-dot-portrait.png",
   "about": [
     { "message": "building FORESIGHT, real-time UPI fraud detection", "date": "2026-12-16" },
     { "message": "learning cybersecurity, Linux and network fundamentals", "date": "2026-12-09" },

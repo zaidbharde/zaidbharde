@@ -225,13 +225,8 @@ const PIXEL = {
 const MOBILE_HEADER_QUERY = '(max-width: 720px)';
 
 async function portraitData() {
-  const src = path.join(here, config.photo);
-  const meta = await sharp(src).metadata();
-  // Keep the full 2:3 portrait: no crop, no pixelation. 600x900 is enough for 2x displays.
-  return sharp(src)
-    .resize(600, Math.round((600 * meta.height) / meta.width), { fit: 'fill' })
-    .jpeg({ quality: 86, chromaSubsampling: '4:4:4' })
-    .toBuffer();
+  // Permanent red LED dot-matrix asset built by profile/dot_portrait.py.
+  return readFile(path.join(here, config.dotPortrait));
 }
 
 function portraitFrame(card, x, y, w, h, photoUri) {
@@ -926,6 +921,8 @@ function buildReadme() {
   const a = cardFiles;
   const center = (s) => `<p align="center">\n${s}\n</p>`;
   const parts = [];
+  parts.push('<!-- Red LED dot-matrix portrait asset: assets/zaid-dot-portrait.png (embedded into the hero cards for reliable GitHub rendering) -->');
+  parts.push('');
   parts.push(headerPic(a.header.alt));
   parts.push('');
   parts.push(pic('about', '100%', a.about.alt));
@@ -1070,10 +1067,10 @@ ${layout
 
 await mkdir(cardsDir, { recursive: true });
 const { data, isSample } = await loadData();
-const photoUri = `data:image/jpeg;base64,${(await portraitData()).toString('base64')}`;
+const photoUri = `data:image/png;base64,${(await portraitData()).toString('base64')}`;
 
 const alts = {
-  header: `${config.shortName} - full portrait and introduction`,
+  header: `${config.shortName} - red LED dot-matrix portrait and introduction`,
   about: 'Git log of recent work and learning',
   stack: `Tools: ${config.stack.join(', ')}`,
   stats: 'GitHub stats: commits, pull requests, issues, stars and repositories',
