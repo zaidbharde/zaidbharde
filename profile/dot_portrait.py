@@ -197,6 +197,29 @@ def grade_existing(source: Path, output: Path) -> None:
     print(f"Graded {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
 
 
+def lift_existing_midtones(source: Path, output: Path) -> None:
+    """Gently restore readable crimson midtones in the current graded asset.
+
+    This is a value-channel tone curve only. It is intentionally applied after
+    rendering, so no LED centres, dot sizes, source pixels or layout geometry
+    can change. The curve fades out in both deep burgundy and highlights.
+    """
+    image = Image.open(source).convert("RGB")
+    if image.size != (OUT_W, OUT_H):
+        raise ValueError(f"expected {OUT_W}x{OUT_H}, got {image.size}")
+    rgb = np.asarray(image, dtype=np.float32) / 255.0
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    value = hsv[..., 2]
+    # +5--7% around the readable crimson midtones; a smaller shadow lift aids
+    # glasses, beard and embroidered detail without lifting black burgundy.
+    midtone_lift = 0.062 * np.exp(-((value - 0.46) / 0.24) ** 2)
+    shadow_lift = 0.022 * np.exp(-((value - 0.16) / 0.10) ** 2)
+    hsv[..., 2] = np.clip(value + midtone_lift + shadow_lift, 0.0, 1.0)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB) * 255, 0, 255).astype(np.uint8), "RGB").save(output, optimize=True)
+    print(f"Lifted midtones {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
+
+
 def build(variant: str, output: Path) -> None:
     bgr = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
     if bgr is None:
@@ -224,10 +247,15 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--all-variants", action="store_true")
     parser.add_argument("--grade-existing", action="store_true", help="grade an existing hybrid render without rerendering dots")
+    parser.add_argument("--lift-midtone", action="store_true", help="apply a non-global midtone curve to an existing graded image")
     parser.add_argument("--input", type=Path, help="existing image to grade (defaults to the production asset)")
     args = parser.parse_args()
+    if args.grade_existing and args.lift_midtone:
+        parser.error("use only one post-processing operation at a time")
     if args.grade_existing:
         grade_existing(args.input or OUT, args.output)
+    elif args.lift_midtone:
+        lift_existing_midtones(args.input or OUT, args.output)
     elif args.all_variants:
         review = HERE.parent / "assets" / "portrait-review"
         for name in VARIANTS:
