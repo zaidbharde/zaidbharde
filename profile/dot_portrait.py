@@ -7,7 +7,7 @@ Pillow only draws regular circular LED cells. No face is reconstructed.
 Usage:
   python3 profile/dot_portrait.py
   python3 profile/dot_portrait.py --all-variants
-  python3 profile/dot_portrait.py --variant detail --output /tmp/detail.png
+  python3 profile/dot_portrait.py --variant b-hybrid --output /tmp/hybrid.png
 """
 from __future__ import annotations
 
@@ -24,12 +24,17 @@ OUT = HERE.parent / "assets" / "zaid-dot-portrait.png"
 OUT_W, OUT_H = 1200, 1800
 SS = 3
 
-# All variants use the same source and palette. "clarity" is selected after
-# reduced-size review because it preserves thin dark facial detail cleanly.
+# All candidates use the same source and palette. Their differences are limited
+# to sampling density and local tonal treatment; no identity pixels are added.
 VARIANTS = {
-    "balanced": {"cols": 144, "clahe": 1.8, "face_detail": 0.34, "edge": 0.18, "radius": 0.345},
-    "clarity": {"cols": 144, "clahe": 2.0, "face_detail": 0.48, "edge": 0.27, "radius": 0.335},
-    "detail": {"cols": 156, "clahe": 2.1, "face_detail": 0.54, "edge": 0.31, "radius": 0.315},
+    # A: Existing density, but improved face-only contrast.
+    "a-contrast": {"cols": 144, "clahe": 2.1, "face_detail": 0.52, "edge": 0.26, "mode": "single"},
+    # B: Coarse, clean facial LEDs; fine uniform LEDs; restrained background.
+    "b-hybrid": {"clahe": 2.0, "face_detail": 0.46, "edge": 0.22, "mode": "hybrid",
+                   "face_cols": 124, "hair_cols": 144, "uniform_cols": 168, "background_cols": 120},
+    # C: More source detail retained, with intentionally subtle processing.
+    "c-subtle": {"clahe": 1.55, "face_detail": 0.28, "edge": 0.12, "mode": "hybrid",
+                   "face_cols": 144, "hair_cols": 156, "uniform_cols": 164, "background_cols": 132},
 }
 STOPS = [
     (0.00, (18, 3, 5)), (0.10, (48, 4, 7)), (0.22, (105, 7, 10)),
@@ -93,9 +98,31 @@ def sample_cells(luminance: np.ndarray, cols: int) -> np.ndarray:
     return np.clip(grid + 0.24 * (grid - base), 0.0, 1.0)
 
 
-def render(grid: np.ndarray, config: dict[str, float]) -> Image.Image:
-    """Draw consistently spaced, non-overlapping circular LEDs."""
-    rows, cols = grid.shape
+BODY_POLYGON = np.array([
+    (0.00, 0.74), (0.10, 0.61), (0.21, 0.50), (0.33, 0.40),
+    (0.45, 0.35), (0.59, 0.34), (0.75, 0.39), (0.92, 0.47),
+    (1.00, 0.51), (1.00, 1.00), (0.00, 1.00),
+], dtype=np.float32)
+
+
+def region_at(x: float, y: float) -> str:
+    """Classify a dot centre by photographed region, not facial inference."""
+    # The fixed, soft-edged source-composition regions only choose LED spacing.
+    # They do not alter shape, introduce features, or move pixels.
+    face = ((x - 0.47) / 0.185) ** 2 + ((y - 0.285) / 0.155) ** 2
+    if face <= 1.0:
+        return "face"
+    hair = ((x - 0.47) / 0.255) ** 2 + ((y - 0.145) / 0.155) ** 2
+    if hair <= 1.0 and y < 0.29:
+        return "hair"
+    # Use the photographed garment/cape silhouette, never rectangular bands.
+    if cv2.pointPolygonTest(BODY_POLYGON, (x, y), False) >= 0:
+        return "uniform"
+    return "background"
+
+
+def render(grids: dict[str, np.ndarray], config: dict[str, float]) -> Image.Image:
+    """Draw region-aware, non-overlapping circular LEDs from source samples."""
     canvas_w, canvas_h = OUT_W * SS, OUT_H * SS
     y, x = np.ogrid[:canvas_h, :canvas_w]
     distance = np.sqrt(((x - canvas_w * 0.47) / canvas_w) ** 2 + ((y - canvas_h * 0.32) / canvas_h) ** 2)
@@ -106,25 +133,31 @@ def render(grid: np.ndarray, config: dict[str, float]) -> Image.Image:
     bg[..., 2] = (3 + 3 * vignette).astype(np.uint8)
     image = Image.fromarray(bg, "RGB")
     draw = ImageDraw.Draw(image)
-    pitch = canvas_w / cols
-    colors = palette(grid)
-
-    for row in range(rows):
-        cy = (row + 0.5) * pitch
-        for col in range(cols):
-            value = float(grid[row, col])
-            cx = (col + 0.5) * pitch
-            # Radius remains below 40% of pitch at every brightness: every LED
-            # retains a physical gap at 250px, 300px and 350px display widths.
-            radius = pitch * (config["radius"] + 0.035 * value)
-            color = tuple(int(v) for v in colors[row, col])
-            draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=color)
-            # Tiny off-centre lens highlight, deliberately no dark centre.
-            if value > 0.48:
-                hi_r = radius * 0.17
-                highlight = tuple(min(255, int(v * 1.10 + 8)) for v in color)
-                draw.ellipse((cx - radius * 0.23 - hi_r, cy - radius * 0.23 - hi_r,
-                              cx - radius * 0.23 + hi_r, cy - radius * 0.23 + hi_r), fill=highlight)
+    radii = {"face": 0.365, "hair": 0.315, "uniform": 0.285, "background": 0.255}
+    for region, grid in grids.items():
+        rows, cols = grid.shape
+        pitch = canvas_w / cols
+        colors = palette(grid)
+        for row in range(rows):
+            cy = (row + 0.5) * pitch
+            y_norm = cy / canvas_h
+            for col in range(cols):
+                cx = (col + 0.5) * pitch
+                if region_at(cx / canvas_w, y_norm) != region:
+                    continue
+                value = float(grid[row, col])
+                # Every region has a positive gap. The larger face LEDs use a
+                # lower sampling density, not overlapping circles.
+                radius = pitch * (radii[region] + 0.025 * value)
+                color = tuple(int(v) for v in colors[row, col])
+                if region == "background":
+                    color = tuple(int(v * 0.58) for v in color)
+                draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=color)
+                if value > 0.55 and region != "background":
+                    hi_r = radius * 0.13
+                    highlight = tuple(min(255, int(v * 1.08 + 6)) for v in color)
+                    draw.ellipse((cx - radius * 0.22 - hi_r, cy - radius * 0.22 - hi_r,
+                                  cx - radius * 0.22 + hi_r, cy - radius * 0.22 + hi_r), fill=highlight)
     return image.resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
 
 
@@ -136,15 +169,22 @@ def build(variant: str, output: Path) -> None:
     if abs(width / height - 2 / 3) >= 0.01:
         raise ValueError(f"source must be 2:3, got {width}x{height}")
     config = VARIANTS[variant]
-    grid = sample_cells(process_photo(bgr, config), int(config["cols"]))
+    luminance = process_photo(bgr, config)
+    if config["mode"] == "single":
+        # Variant A deliberately keeps the current uniform LED density.
+        grid = sample_cells(luminance, int(config["cols"]))
+        grids = {region: grid for region in ("face", "hair", "uniform", "background")}
+    else:
+        grids = {region: sample_cells(luminance, int(config[f"{region}_cols"]))
+                 for region in ("face", "hair", "uniform", "background")}
     output.parent.mkdir(parents=True, exist_ok=True)
-    render(grid, config).save(output, optimize=True)
-    print(f"Wrote {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes; {variant}, {int(config['cols'])} columns)")
+    render(grids, config).save(output, optimize=True)
+    print(f"Wrote {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes; {variant})")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variant", choices=VARIANTS, default="clarity")
+    parser.add_argument("--variant", choices=VARIANTS, default="c-subtle")
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--all-variants", action="store_true")
     args = parser.parse_args()

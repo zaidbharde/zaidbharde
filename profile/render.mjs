@@ -305,14 +305,15 @@ function nameGrid(card, { nx0, ny0, nCell, nGap, T }) {
 async function headerCard(mode, photoUri) {
   const c = config.colors[mode];
   const T = 12;
-  const card = new Card(1280, 680, mode);
+  const card = new Card(1280, 760, mode);
   card.css.push(motion(T));
 
-  // left: full 2:3 portrait, actual photograph
-  card.add(portraitFrame(card, 64, 52, 384, 576, photoUri));
+  // A 448px 2:3 frame renders at about 268px in the observed GitHub desktop
+  // column, so the face has materially more room than the prior ~230px frame.
+  card.add(portraitFrame(card, 48, 44, 448, 672, photoUri));
 
   // right: name + intro, vertically balanced with the portrait
-  const nx = 520;
+  const nx = 536;
   card.add(card.text(nx, 166, '// whoami', { size: 16, fill: c.muted, ls: 0.5, cls: 'rise', style: 'animation-delay:.1s' }));
   nameGrid(card, { nx0: nx, ny0: 196, nCell: 14, nGap: 3, T });
 
@@ -324,7 +325,7 @@ async function headerCard(mode, photoUri) {
   card.add(`<rect x="${nx}" y="514" width="12" height="12" rx="3" fill="${c.accent}" class="pop" style="animation-delay:1.9s"/>`);
   card.add(card.text(nx + 22, 526, `@${config.username}`, { size: 17, fill: c.muted, cls: 'rise', style: 'animation-delay:1.95s' }));
 
-  return { svg: await card.finish('Full portrait and introduction'), w: 1280, h: 680 };
+  return { svg: await card.finish('Full portrait and introduction'), w: 1280, h: 760 };
 }
 
 async function headerMobileCard(mode, photoUri) {
