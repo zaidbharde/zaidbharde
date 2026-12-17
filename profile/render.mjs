@@ -484,16 +484,19 @@ async function statsCard(mode, data, isSample) {
     { label: 'Public Repos', value: s.repos },
   ];
   const maxVal = Math.max(1, ...items.map((i) => i.value));
-  const maxBlocks = 8;
+  const maxBlocks = 7;
   const block = 22;
   const bGap = 3;
   const bStep = block + bGap;
-  const baseY = 326;
-  const colW = 100;
-  const colGap = 14;
+  const baseY = 300;
+  const colW = 90;
+  const colGap = 15;
   const x0 = (630 - (5 * colW + 4 * colGap)) / 2;
 
   card.add(`<rect x="${r(x0)}" y="${baseY}" width="${r(630 - 2 * x0)}" height="3" rx="1.5" fill="${c.border}"/>`);
+
+  const maxLabelLines = 2;
+  const labelLineHeight = 18;
 
   items.forEach((item, i) => {
     const cx = x0 + i * (colW + colGap) + colW / 2;
@@ -507,11 +510,20 @@ async function statsCard(mode, data, isSample) {
         `<rect class="drop" x="${r(cx - block / 2)}" y="${r(y)}" width="${block}" height="${block}" rx="5" fill="${fill}" style="animation-delay:${delay}s"/>`
       );
     }
-    const numY = baseY - blocks * bStep - 14;
+    const highestBarY = blocks > 0 ? baseY - blocks * bStep + bGap : baseY;
+    const numY = highestBarY - 20;
     colParts.push(
       card.text(cx, numY, String(item.value), { size: 26, weight: 700, fill: c.text, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(0.3 + i * 0.2 + blocks * 0.09)}s` })
     );
-    colParts.push(card.text(cx, 356, item.label, { size: 15, fill: c.muted, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(0.45 + i * 0.2)}s` }));
+
+    // Wrap label to max 2 lines
+    const labelLines = wrapText(item.label, 14, maxLabelLines);
+    const labelStartY = baseY + 40;
+    labelLines.forEach((line, lineIdx) => {
+      colParts.push(
+        card.text(cx, labelStartY + lineIdx * labelLineHeight, line, { size: 13, fill: c.muted, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(0.45 + i * 0.2 + lineIdx * 0.1)}s` })
+      );
+    });
     card.add(colParts.join(''));
   });
 
