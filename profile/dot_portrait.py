@@ -1,183 +1,160 @@
 #!/usr/bin/env python3
-"""Build the red LED dot-matrix hero portrait from profile/portrait.jpg.
+"""Render the original photograph as a red LED dot matrix.
 
-Deterministic pipeline: OpenCV for photo processing, Pillow for round LED
-rendering. The original photo is the only source of shape and identity.
+OpenCV derives luminance and local contrast only from profile/portrait.jpg;
+Pillow only draws regular circular LED cells. No face is reconstructed.
 
-Usage: python3 profile/dot_portrait.py
-Output: assets/zaid-dot-portrait.png (2:3, 1024x1536)
+Usage:
+  python3 profile/dot_portrait.py
+  python3 profile/dot_portrait.py --all-variants
+  python3 profile/dot_portrait.py --variant detail --output /tmp/detail.png
 """
+from __future__ import annotations
+
+import argparse
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "portrait.jpg"
 OUT = HERE.parent / "assets" / "zaid-dot-portrait.png"
+OUT_W, OUT_H = 1200, 1800
+SS = 3
 
-# Output size (2:3, same composition as the source photo)
-OUT_W, OUT_H = 1024, 1536
-COLS = 96
-ROWS = round(COLS * OUT_H / OUT_W)
-SS = 3  # supersampling factor for crisp round dots
-
-# LED palette: deep burgundy shadows -> crimson mids -> bright red ->
-# controlled warm orange-red highlights.
+# All variants use the same source and palette. "clarity" is selected after
+# reduced-size review because it preserves thin dark facial detail cleanly.
+VARIANTS = {
+    "balanced": {"cols": 144, "clahe": 1.8, "face_detail": 0.34, "edge": 0.18, "radius": 0.345},
+    "clarity": {"cols": 144, "clahe": 2.0, "face_detail": 0.48, "edge": 0.27, "radius": 0.335},
+    "detail": {"cols": 156, "clahe": 2.1, "face_detail": 0.54, "edge": 0.31, "radius": 0.315},
+}
 STOPS = [
-    (0.00, (20, 4, 7)),
-    (0.10, (54, 5, 8)),
-    (0.22, (118, 8, 11)),
-    (0.36, (190, 12, 13)),
-    (0.50, (238, 20, 15)),
-    (0.62, (255, 42, 22)),
-    (0.74, (255, 72, 32)),
-    (0.82, (255, 106, 46)),
-    (0.88, (255, 138, 64)),
-    (0.93, (255, 168, 88)),
-    (0.97, (255, 194, 112)),
-    (1.00, (255, 214, 136)),
+    (0.00, (18, 3, 5)), (0.10, (48, 4, 7)), (0.22, (105, 7, 10)),
+    (0.38, (172, 11, 13)), (0.54, (226, 20, 17)), (0.68, (255, 54, 28)),
+    (0.82, (255, 112, 58)), (0.93, (255, 166, 90)), (1.00, (255, 211, 136)),
 ]
 
-# Soft subject outline (source-pixel coordinates) keeps the lifted tones on the
-# face and uniform, and holds the backdrop folds in deep burgundy.
-SUBJECT_POLY = [
-    (0, 860), (25, 800), (105, 760), (180, 705), (235, 655), (285, 605),
-    (335, 560), (385, 525), (315, 425), (275, 360), (240, 280), (222, 180),
-    (236, 100), (282, 45), (350, 10), (450, -10), (540, 8), (612, 44),
-    (672, 95), (712, 170), (730, 260), (726, 360), (702, 432), (662, 505),
-    (605, 560), (665, 545), (760, 555), (850, 548), (940, 555), (1024, 560),
-    (1024, 1536), (0, 1536),
-]
-BG_GRID_FACTOR = 0.18
+
+def palette(values: np.ndarray) -> np.ndarray:
+    """Map luminance to the LED palette without dithering."""
+    positions = np.array([p for p, _ in STOPS], dtype=np.float32)
+    colors = np.array([c for _, c in STOPS], dtype=np.float32)
+    result = np.empty(values.shape + (3,), dtype=np.uint8)
+    for channel in range(3):
+        result[..., channel] = np.interp(values, positions, colors[:, channel]).round().astype(np.uint8)
+    return result
 
 
-def ramp(t):
-    """Interpolate the LED palette for a 0..1 brightness value."""
-    t = float(np.clip(t, 0.0, 1.0))
-    for i in range(len(STOPS) - 1):
-        t0, c0 = STOPS[i]
-        t1, c1 = STOPS[i + 1]
-        if t <= t1:
-            f = (t - t0) / (t1 - t0)
-            return tuple(int(round(c0[k] + (c1[k] - c0[k]) * f)) for k in range(3))
-    return STOPS[-1][1]
+def face_mask(width: int, height: int) -> np.ndarray:
+    """Soft tonal weighting around the photographed face, never a face edit."""
+    mask = np.zeros((height, width), dtype=np.float32)
+    cv2.ellipse(mask, (int(width * 0.47), int(height * 0.235)),
+                (int(width * 0.245), int(height * 0.205)), 0, 0, 360, 1.0, -1)
+    return cv2.GaussianBlur(mask, (0, 0), width * 0.025)
 
 
-def build():
+def process_photo(bgr: np.ndarray, config: dict[str, float]) -> np.ndarray:
+    """Use local contrast to separate original eyes, glasses, beard and jaw."""
+    gray_u8 = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    gray = gray_u8.astype(np.float32) / 255.0
+    clahe = cv2.createCLAHE(clipLimit=config["clahe"], tileGridSize=(12, 12)).apply(gray_u8).astype(np.float32) / 255.0
+    fmask = face_mask(gray.shape[1], gray.shape[0])
+
+    # CLAHE is strongest only in the face: broad lighting stays natural while
+    # fine facial features do not collapse during cell sampling.
+    local_weight = 0.22 + config["face_detail"] * fmask
+    local = gray * (1.0 - local_weight) + clahe * local_weight
+    fine = cv2.GaussianBlur(local, (0, 0), 1.0)
+    medium = cv2.GaussianBlur(local, (0, 0), 8.0)
+    detail = (local - fine) * config["edge"] + (local - medium) * 0.14
+    enhanced = np.clip(local + detail * (0.65 + 0.65 * fmask), 0.0, 1.0)
+
+    # Lift shadows/midtones but compress highlights so facial planes and
+    # uniform embroidery remain separately readable.
+    lifted = np.where(enhanced < 0.62, np.power(enhanced, 0.76), enhanced)
+    return np.clip(0.78 * lifted + 0.22 * enhanced, 0.0, 1.0)
+
+
+def sample_cells(luminance: np.ndarray, cols: int) -> np.ndarray:
+    """Area sampling preserves dark strokes; restrained highs retain highlights."""
+    rows = round(cols * OUT_H / OUT_W)
+    sub = 6
+    scaled = cv2.resize(luminance, (cols * sub, rows * sub), interpolation=cv2.INTER_AREA)
+    cells = scaled.reshape(rows, sub, cols, sub).transpose(0, 2, 1, 3).reshape(rows, cols, sub * sub)
+    mean = cells.mean(axis=2)
+    high = np.percentile(cells, 82, axis=2)
+    grid = 0.88 * mean + 0.12 * high
+    # Prevent neighbouring face dots becoming a single flat patch when GitHub
+    # rescales the SVG-embedded image.
+    base = cv2.GaussianBlur(grid.astype(np.float32), (0, 0), 0.75)
+    return np.clip(grid + 0.24 * (grid - base), 0.0, 1.0)
+
+
+def render(grid: np.ndarray, config: dict[str, float]) -> Image.Image:
+    """Draw consistently spaced, non-overlapping circular LEDs."""
+    rows, cols = grid.shape
+    canvas_w, canvas_h = OUT_W * SS, OUT_H * SS
+    y, x = np.ogrid[:canvas_h, :canvas_w]
+    distance = np.sqrt(((x - canvas_w * 0.47) / canvas_w) ** 2 + ((y - canvas_h * 0.32) / canvas_h) ** 2)
+    vignette = np.clip(1.0 - 0.35 * distance, 0.58, 1.0)
+    bg = np.zeros((canvas_h, canvas_w, 3), dtype=np.uint8)
+    bg[..., 0] = (13 + 15 * vignette).astype(np.uint8)
+    bg[..., 1] = (2 + 3 * vignette).astype(np.uint8)
+    bg[..., 2] = (3 + 3 * vignette).astype(np.uint8)
+    image = Image.fromarray(bg, "RGB")
+    draw = ImageDraw.Draw(image)
+    pitch = canvas_w / cols
+    colors = palette(grid)
+
+    for row in range(rows):
+        cy = (row + 0.5) * pitch
+        for col in range(cols):
+            value = float(grid[row, col])
+            cx = (col + 0.5) * pitch
+            # Radius remains below 40% of pitch at every brightness: every LED
+            # retains a physical gap at 250px, 300px and 350px display widths.
+            radius = pitch * (config["radius"] + 0.035 * value)
+            color = tuple(int(v) for v in colors[row, col])
+            draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=color)
+            # Tiny off-centre lens highlight, deliberately no dark centre.
+            if value > 0.48:
+                hi_r = radius * 0.17
+                highlight = tuple(min(255, int(v * 1.10 + 8)) for v in color)
+                draw.ellipse((cx - radius * 0.23 - hi_r, cy - radius * 0.23 - hi_r,
+                              cx - radius * 0.23 + hi_r, cy - radius * 0.23 + hi_r), fill=highlight)
+    return image.resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
+
+
+def build(variant: str, output: Path) -> None:
     bgr = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
     if bgr is None:
         raise FileNotFoundError(f"Could not read {SRC}")
-    h, w = bgr.shape[:2]
-    assert abs(w / h - 2 / 3) < 0.01, f"source must be 2:3, got {w}x{h}"
+    height, width = bgr.shape[:2]
+    if abs(width / height - 2 / 3) >= 0.01:
+        raise ValueError(f"source must be 2:3, got {width}x{height}")
+    config = VARIANTS[variant]
+    grid = sample_cells(process_photo(bgr, config), int(config["cols"]))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    render(grid, config).save(output, optimize=True)
+    print(f"Wrote {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes; {variant}, {int(config['cols'])} columns)")
 
-    # ---- OpenCV photo processing (identity from the original pixels only) ----
-    gray_u8 = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    gray = gray_u8.astype(np.float32) / 255.0
 
-    # Local shadow/midtone lift for eyes, beard, glasses and embroidery.
-    clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(gray_u8).astype(np.float32) / 255.0
-    lc = 0.70 * gray + 0.30 * clahe
-
-    # Fine and medium local contrast to keep facial edges and gold trim crisp.
-    fine = cv2.GaussianBlur(lc, (0, 0), 1.1)
-    mid = cv2.GaussianBlur(lc, (0, 0), 10.0)
-    enh = np.clip(lc + 0.72 * (lc - fine) + 0.20 * (lc - mid), 0.0, 1.0)
-
-    # Tone curve: dark anchor keeps the drape/background burgundy; midtones
-    # lift for face readability; soft shoulder protects highlights.
-    lo, hi = 0.060, 0.94
-    t = np.clip((enh - lo) / (hi - lo), 0.0, 1.0)
-    t = np.power(t, 0.58)
-    knee = 0.94
-    t = np.where(t > knee, knee + (t - knee) * 0.85, t)
-
-    # Sample each LED cell from a 5x5 sub-grid. Blend the mean with a bright
-    # percentile so thin glasses frames, chains and embroidery survive.
-    SUB = 5
-    big = cv2.resize(t, (COLS * SUB, ROWS * SUB), interpolation=cv2.INTER_AREA)
-    cells = big.reshape(ROWS, SUB, COLS, SUB).transpose(0, 2, 1, 3).reshape(ROWS, COLS, SUB * SUB)
-    cell_mean = cells.mean(axis=2)
-    cell_hi = np.percentile(cells, 94, axis=2)
-    grid = np.clip(0.68 * cell_mean + 0.32 * cell_hi, 0.0, 1.0)
-
-    # Controlled cell-level local contrast makes thin metal frames, chain
-    # links and embroidery read clearly against bright skin or cloth.
-    grid_blur = cv2.GaussianBlur(grid.astype(np.float32), (0, 0), 0.9)
-    grid = np.clip(grid + 0.65 * (grid - grid_blur), 0.0, 1.0)
-
-    # Soft subject mask: keep the backdrop dark while face and uniform stay lit.
-    mask = np.zeros((h, w), dtype=np.uint8)
-    cv2.fillPoly(mask, [np.array(SUBJECT_POLY, dtype=np.int32)], 255)
-    mask = cv2.GaussianBlur(mask, (0, 0), 22).astype(np.float32) / 255.0
-    cell_mask = cv2.resize(mask, (COLS, ROWS), interpolation=cv2.INTER_AREA)
-    grid = grid * (BG_GRID_FACTOR + (1.0 - BG_GRID_FACTOR) * cell_mask)
-
-    # ---- Pillow rendering ----
-    # Deep burgundy panel background with a subtle vignette.
-    yy = np.linspace(0, 1, OUT_H * SS, dtype=np.float32)[:, None]
-    xx = np.linspace(0, 1, OUT_W * SS, dtype=np.float32)[None, :]
-    vig = 1.0 - 0.42 * np.sqrt(((xx - 0.44) * 1.15) ** 2 + ((yy - 0.38) * 0.95) ** 2)
-    vig = np.clip(vig, 0.0, 1.0)
-    bg = np.zeros((OUT_H * SS, OUT_W * SS, 3), dtype=np.float32)
-    bg[:, :, 0] = 23 * vig + 6
-    bg[:, :, 1] = 5 * vig + 2
-    bg[:, :, 2] = 6 * vig + 2
-    base = Image.fromarray(np.clip(bg, 0, 255).astype(np.uint8), "RGB")
-    glow = Image.new("RGB", base.size, (0, 0, 0))
-    bdraw = ImageDraw.Draw(base)
-    gdraw = ImageDraw.Draw(glow)
-
-    pitch = OUT_W * SS / COLS
-    hole_dark = (14, 3, 4)
-
-    for row in range(ROWS):
-        cy = (row + 0.5) * pitch
-        for col in range(COLS):
-            cx = (col + 0.5) * pitch
-            v = float(grid[row, col])
-            color = ramp(v)
-
-            if v < 0.075:
-                # Faint ambient burgundy dots keep the panel grid without noise.
-                r = pitch * 0.215
-                dim = tuple(int(round(c * 0.72)) for c in color)
-                bdraw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=dim)
-                continue
-
-            # Consistent round LED size with a small tonal grow; never overlaps.
-            r = pitch * (0.320 + 0.150 * (v ** 0.55))
-            box = [cx - r, cy - r, cx + r, cy + r]
-            bdraw.ellipse(box, fill=color)
-
-            # Round LED lens: bright outer ring with a dark center.
-            inner = r * 0.37
-            centre = tuple(int(round(hole_dark[k] + (color[k] - hole_dark[k]) * 0.22)) for k in range(3))
-            bdraw.ellipse([cx - inner, cy - inner, cx + inner, cy + inner], fill=centre)
-
-            # Restrained bloom from brighter LEDs only.
-            if v > 0.30:
-                gcol = tuple(int(c * min(0.82, (v - 0.22) * 1.05)) for c in color)
-                gr = r * 1.12
-                gdraw.ellipse([cx - gr, cy - gr, cx + gr, cy + gr], fill=gcol)
-
-    # Downsample the crisp dot layer, then add a soft two-stage LED bloom.
-    base = base.resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
-    tight = glow.filter(ImageFilter.GaussianBlur(radius=1.0 * SS)).resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
-    wide = glow.filter(ImageFilter.GaussianBlur(radius=5.0 * SS)).resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
-
-    b = np.asarray(base, dtype=np.float32) / 255.0
-    gt = np.asarray(tight, dtype=np.float32) / 255.0
-    gw = np.asarray(wide, dtype=np.float32) / 255.0
-    b = 1.0 - (1.0 - b) * (1.0 - np.clip(gt * 0.32 + gw * 0.18, 0.0, 1.0))
-    out = Image.fromarray(np.clip(b * 255, 0, 255).astype(np.uint8), "RGB")
-
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    out_q = out.quantize(colors=192, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    out_q.save(OUT, optimize=True)
-    print(f"Wrote {OUT} ({OUT_W}x{OUT_H}, {OUT.stat().st_size} bytes)")
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--variant", choices=VARIANTS, default="clarity")
+    parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--all-variants", action="store_true")
+    args = parser.parse_args()
+    if args.all_variants:
+        review = HERE.parent / "assets" / "portrait-review"
+        for name in VARIANTS:
+            build(name, review / f"zaid-dot-portrait-{name}.png")
+    else:
+        build(args.variant, args.output)
 
 
 if __name__ == "__main__":
-    build()
+    main()
