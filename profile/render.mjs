@@ -468,20 +468,19 @@ async function statsCard(mode, data, isSample) {
   const card = new Card(630, 390, mode);
   card.css.push(motion(T));
   card.add(card.text(34, 44, '// stats', { size: 15, fill: c.muted, ls: 0.5 }));
-  if (isSample) sampleLabel(card, 596, 44);
 
-  // Date range for contributions (defaults to current year in GitHub API)
   const year = new Date(data.fetchedAt || Date.now()).getUTCFullYear();
   const dateRange = `${year}-01-01 to ${year}-12-31`;
-  card.add(card.text(596, 44, dateRange, { size: 11, fill: c.muted, anchor: 'end' }));
+  card.add(card.text(606, 44, dateRange, { size: 11, fill: c.muted, anchor: 'end' }));
+  if (isSample) sampleLabel(card, 606, 44);
 
   const s = data.stats;
   const items = [
-    { label: 'Commit Contributions', value: s.commits },
-    { label: 'Pull Requests', value: s.prs },
+    { label: 'Commits', value: s.commits },
+    { label: 'Pull\nRequests', value: s.prs },
     { label: 'Issues', value: s.issues },
     { label: 'Stars', value: s.stars },
-    { label: 'Public Repos', value: s.repos },
+    { label: 'Public\nRepos', value: s.repos },
   ];
   const maxVal = Math.max(1, ...items.map((i) => i.value));
   const maxBlocks = 7;
@@ -489,17 +488,21 @@ async function statsCard(mode, data, isSample) {
   const bGap = 3;
   const bStep = block + bGap;
   const baseY = 300;
-  const colW = 90;
-  const colGap = 15;
-  const x0 = (630 - (5 * colW + 4 * colGap)) / 2;
 
-  card.add(`<rect x="${r(x0)}" y="${baseY}" width="${r(630 - 2 * x0)}" height="3" rx="1.5" fill="${c.border}"/>`);
+  // Fixed 5-column grid over the inner area (24px horizontal padding each side).
+  const pad = 24;
+  const innerW = 630 - 2 * pad;
+  const colGap = 20;
+  const colW = (innerW - 4 * colGap) / 5;
+  const colStep = colW + colGap;
+  const x0 = pad;
 
-  const maxLabelLines = 2;
+  // Labels all start at the same vertical position; room reserved for two lines.
+  const labelStartY = baseY + 34;
   const labelLineHeight = 18;
 
   items.forEach((item, i) => {
-    const cx = x0 + i * (colW + colGap) + colW / 2;
+    const cx = r(x0 + i * colStep + colW / 2);
     const blocks = item.value > 0 ? Math.max(1, Math.round(1 + (maxBlocks - 1) * (Math.log1p(item.value) / Math.log1p(maxVal)))) : 0;
     const colParts = [];
     for (let b = 0; b < blocks; b++) {
@@ -510,15 +513,14 @@ async function statsCard(mode, data, isSample) {
         `<rect class="drop" x="${r(cx - block / 2)}" y="${r(y)}" width="${block}" height="${block}" rx="5" fill="${fill}" style="animation-delay:${delay}s"/>`
       );
     }
-    const highestBarY = blocks > 0 ? baseY - blocks * bStep + bGap : baseY;
-    const numY = highestBarY - 20;
+    const topBarY = blocks > 0 ? baseY - blocks * bStep + bGap : baseY;
+    const numY = topBarY - 26;
     colParts.push(
       card.text(cx, numY, String(item.value), { size: 26, weight: 700, fill: c.text, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(0.3 + i * 0.2 + blocks * 0.09)}s` })
     );
 
-    // Wrap label to max 2 lines
-    const labelLines = wrapText(item.label, 14, maxLabelLines);
-    const labelStartY = baseY + 40;
+    // Intentionally broken two-line labels; every label starts at labelStartY.
+    const labelLines = item.label.split('\n');
     labelLines.forEach((line, lineIdx) => {
       colParts.push(
         card.text(cx, labelStartY + lineIdx * labelLineHeight, line, { size: 13, fill: c.muted, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(0.45 + i * 0.2 + lineIdx * 0.1)}s` })
