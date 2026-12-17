@@ -20,7 +20,7 @@
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="profile/cards/stats-dark.svg">
-  <img src="profile/cards/stats-light.svg" width="49%" alt="GitHub stats: commits, pull requests, issues, stars and repositories">
+  <img src="profile/cards/stats-light.svg" width="49%" alt="GitHub stats: commit contributions, pull requests, issues, stars and public repositories">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="profile/cards/languages-dark.svg">
@@ -30,7 +30,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="profile/cards/streak-dark.svg">
-  <img src="profile/cards/streak-light.svg" width="100%" alt="Contribution graph for the year with current streak and longest streak">
+  <img src="profile/cards/streak-light.svg" width="100%" alt="Contribution graph with total contributions (all types), current streak and longest streak">
 </picture>
 
 <picture>

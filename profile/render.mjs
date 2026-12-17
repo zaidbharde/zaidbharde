@@ -470,13 +470,18 @@ async function statsCard(mode, data, isSample) {
   card.add(card.text(34, 44, '// stats', { size: 15, fill: c.muted, ls: 0.5 }));
   if (isSample) sampleLabel(card, 596, 44);
 
+  // Date range for contributions (defaults to current year in GitHub API)
+  const year = new Date(data.fetchedAt || Date.now()).getUTCFullYear();
+  const dateRange = `${year}-01-01 to ${year}-12-31`;
+  card.add(card.text(596, 44, dateRange, { size: 11, fill: c.muted, anchor: 'end' }));
+
   const s = data.stats;
   const items = [
-    { label: 'Commits', value: s.commits },
-    { label: 'PRs', value: s.prs },
+    { label: 'Commit Contributions', value: s.commits },
+    { label: 'Pull Requests', value: s.prs },
     { label: 'Issues', value: s.issues },
     { label: 'Stars', value: s.stars },
-    { label: 'Repos', value: s.repos },
+    { label: 'Public Repos', value: s.repos },
   ];
   const maxVal = Math.max(1, ...items.map((i) => i.value));
   const maxBlocks = 8;
@@ -510,7 +515,7 @@ async function statsCard(mode, data, isSample) {
     card.add(colParts.join(''));
   });
 
-  return { svg: await card.finish('GitHub stats: commits, pull requests, issues, stars and repositories'), w: 630, h: 390 };
+  return { svg: await card.finish('GitHub stats: commit contributions, pull requests, issues, stars and public repositories'), w: 630, h: 390 };
 }
 
 // ---------------------------------------------------------------- languages card
@@ -711,8 +716,9 @@ async function streakCard(mode, data, isSample) {
 
   // right panel
   const px = 880;
+  const year = new Date(data.fetchedAt || Date.now()).getUTCFullYear();
   const panels = [
-    { label: 'TOTAL CONTRIBUTIONS', value: String(streaks.total), sub: `${days[0]?.date || ''} to ${days[days.length - 1]?.date || ''}` },
+    { label: 'Total Contributions (all types)', value: String(streaks.total), sub: `${days[0]?.date || ''} to ${days[days.length - 1]?.date || ''}  •  ${year}` },
     {
       label: 'CURRENT STREAK',
       value: `${streaks.current.length} ${streaks.current.length === 1 ? 'day' : 'days'}`,
@@ -736,7 +742,7 @@ async function streakCard(mode, data, isSample) {
     );
   });
 
-  return { svg: await card.finish('Contribution graph with total contributions, current streak and longest streak'), w: 1280, h: 380 };
+  return { svg: await card.finish('Contribution graph with total contributions (all types), current streak and longest streak'), w: 1280, h: 380 };
 }
 
 // ---------------------------------------------------------------- projects cards
@@ -1074,9 +1080,9 @@ const alts = {
   header: `${config.shortName} - red LED dot-matrix portrait and introduction`,
   about: 'Git log of recent work and learning',
   stack: `Tools: ${config.stack.join(', ')}`,
-  stats: 'GitHub stats: commits, pull requests, issues, stars and repositories',
+  stats: 'GitHub stats: commit contributions, pull requests, issues, stars and public repositories',
   languages: 'Most used languages by code size',
-  streak: 'Contribution graph for the year with current streak and longest streak',
+  streak: 'Contribution graph with total contributions (all types), current streak and longest streak',
   'projects-heading': 'Projects',
   footer: 'git push origin main - Everything up-to-date',
 };
