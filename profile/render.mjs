@@ -476,7 +476,7 @@ async function statsCard(mode, data, isSample) {
 
   const s = data.stats;
   const items = [
-    { label: 'Commits', value: s.commits },
+    { label: 'Total\nContributions', value: s.totalContributions },
     { label: 'Pull\nRequests', value: s.prs },
     { label: 'Issues', value: s.issues },
     { label: 'Stars', value: s.stars },
@@ -523,7 +523,7 @@ async function statsCard(mode, data, isSample) {
     const labelLines = item.label.split('\n');
     labelLines.forEach((line, lineIdx) => {
       colParts.push(
-        card.text(cx, labelStartY + lineIdx * labelLineHeight, line, { size: 13, fill: c.muted, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(0.45 + i * 0.2 + lineIdx * 0.1)}s` })
+        card.text(cx, labelStartY + lineIdx * labelLineHeight, line, { size: 12, fill: c.muted, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(0.45 + i * 0.2 + lineIdx * 0.1)}s` })
       );
     });
     card.add(colParts.join(''));
@@ -732,7 +732,7 @@ async function streakCard(mode, data, isSample) {
   const px = 880;
   const year = new Date(data.fetchedAt || Date.now()).getUTCFullYear();
   const panels = [
-    { label: 'Total Contributions (all types)', value: String(streaks.total), sub: `${days[0]?.date || ''} to ${days[days.length - 1]?.date || ''}  •  ${year}` },
+    { label: 'Total Contributions (all types)', value: String(data.contributions.total), sub: `${days[0]?.date || ''} to ${days[days.length - 1]?.date || ''}  •  ${year}` },
     {
       label: 'CURRENT STREAK',
       value: `${streaks.current.length} ${streaks.current.length === 1 ? 'day' : 'days'}`,
@@ -903,7 +903,7 @@ function sampleData() {
     fetchedAt: null,
     username: config.username,
     followers: 12,
-    stats: { commits: 164, prs: 9, issues: 6, stars: 14, repos: 24 },
+    stats: { totalContributions: 164, prs: 9, issues: 6, stars: 14, repos: 24 },
     languages: [
       { name: 'Python', size: 3200 },
       { name: 'TypeScript', size: 2450 },

@@ -96,7 +96,7 @@ const data = {
   username: config.username,
   followers: user.followers.totalCount,
   stats: {
-    commits: user.contributionsCollection.totalCommitContributions,
+    totalContributions: user.contributionsCollection.contributionCalendar.totalContributions,
     prs: user.pullRequests.totalCount,
     issues: user.issues.totalCount,
     stars: repos.reduce((sum, r) => sum + r.stargazerCount, 0),
