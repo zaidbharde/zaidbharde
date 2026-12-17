@@ -161,6 +161,42 @@ def render(grids: dict[str, np.ndarray], config: dict[str, float]) -> Image.Imag
     return image.resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
 
 
+def grade_existing(source: Path, output: Path) -> None:
+    """Apply a restrained cinematic grade to an already-rendered LED image.
+
+    This deliberately does not call the photo processor or LED renderer: dot
+    geometry, density, face detail and all source-derived identity information
+    remain exactly as in the selected hybrid image.
+    """
+    image = Image.open(source).convert("RGB")
+    if image.size != (OUT_W, OUT_H):
+        raise ValueError(f"expected {OUT_W}x{OUT_H}, got {image.size}")
+    rgb = np.asarray(image, dtype=np.float32) / 255.0
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+
+    # 9--10% overall value reduction with a compressed highlight shoulder.
+    # It removes pale/pink LEDs while retaining readable midtone separation.
+    value = hsv[..., 2]
+    value = np.where(value > 0.58, 0.58 + (value - 0.58) * 0.64, value)
+    hsv[..., 2] = np.clip(value * 0.91, 0.0, 1.0)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.13, 0.0, 1.0)
+    # Shift the warm red LEDs slightly toward crimson rather than orange/pink.
+    hsv[..., 0] = np.where(hsv[..., 1] > 0.15, (hsv[..., 0] - 1.8) % 360.0, hsv[..., 0])
+    graded = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+
+    # Preserve the face's existing readable exposure slightly more than the
+    # cape/background; this is a smooth tonal blend, never a reconstruction.
+    yy, xx = np.ogrid[:OUT_H, :OUT_W]
+    face = (((xx / OUT_W - 0.47) / 0.185) ** 2 + ((yy / OUT_H - 0.285) / 0.155) ** 2)
+    face_weight = cv2.GaussianBlur((face <= 1.0).astype(np.float32), (0, 0), 28)
+    face_weight = np.clip(face_weight * 0.24, 0.0, 0.24)[..., None]
+    graded = graded * (1.0 - face_weight) + rgb * face_weight
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(graded * 255, 0, 255).astype(np.uint8), "RGB").save(output, optimize=True)
+    print(f"Graded {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
+
+
 def build(variant: str, output: Path) -> None:
     bgr = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
     if bgr is None:
@@ -187,8 +223,12 @@ def main() -> None:
     parser.add_argument("--variant", choices=VARIANTS, default="c-subtle")
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--all-variants", action="store_true")
+    parser.add_argument("--grade-existing", action="store_true", help="grade an existing hybrid render without rerendering dots")
+    parser.add_argument("--input", type=Path, help="existing image to grade (defaults to the production asset)")
     args = parser.parse_args()
-    if args.all_variants:
+    if args.grade_existing:
+        grade_existing(args.input or OUT, args.output)
+    elif args.all_variants:
         review = HERE.parent / "assets" / "portrait-review"
         for name in VARIANTS:
             build(name, review / f"zaid-dot-portrait-{name}.png")
