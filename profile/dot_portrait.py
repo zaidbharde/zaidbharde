@@ -249,33 +249,6 @@ def lift_existing_midtones(source: Path, output: Path) -> None:
     print(f"Lifted midtones {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
 
 
-# Framing correction: the viewer-left gold epaulette sits about 1% from the
-# source edge and is covered by the card's rounded gold border. The final image
-# is scaled down 7% inside the same 2:3 frame and placed with a slightly larger
-# left margin. Geometry only: no pixel values, colours or LED effects change.
-ZOOM_OUT = 0.93
-LEFT_MARGIN_SHARE = 0.60
-
-
-def reframe_existing(source: Path, output: Path) -> None:
-    """Zoom the finished LED portrait out slightly inside the 2:3 output frame."""
-    image = Image.open(source).convert("RGB")
-    if image.size != (OUT_W, OUT_H):
-        raise ValueError(f"expected {OUT_W}x{OUT_H}, got {image.size}")
-    bgr = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
-    inner_h = round(OUT_H * ZOOM_OUT / 3) * 3
-    inner_w = inner_h * 2 // 3
-    scaled = cv2.resize(bgr, (inner_w, inner_h), interpolation=cv2.INTER_AREA)
-    pad_x = OUT_W - inner_w
-    pad_y = OUT_H - inner_h
-    left = round(pad_x * LEFT_MARGIN_SHARE)
-    top = pad_y // 2
-    framed = cv2.copyMakeBorder(scaled, top, pad_y - top, left, pad_x - left, cv2.BORDER_REFLECT_101)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(cv2.cvtColor(framed, cv2.COLOR_BGR2RGB), "RGB").save(output, optimize=True)
-    print(f"Reframed {source} -> {output} ({OUT_W}x{OUT_H}, zoom {ZOOM_OUT}, {output.stat().st_size} bytes)")
-
-
 def build(variant: str, output: Path) -> None:
     bgr = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
     if bgr is None:
@@ -302,11 +275,9 @@ def build_final(variant: str, output: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "render.png"
         graded = Path(tmp) / "graded.png"
-        lifted = Path(tmp) / "lifted.png"
         build(variant, raw)
         grade_existing(raw, graded)
-        lift_existing_midtones(graded, lifted)
-        reframe_existing(lifted, output)
+        lift_existing_midtones(graded, output)
 
 
 def main() -> None:
