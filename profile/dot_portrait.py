@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Render the original photograph as a red LED dot matrix.
+"""Render profile/portrait.jpg as a red LED dot matrix with the production grade.
 
 OpenCV derives luminance and local contrast only from profile/portrait.jpg;
 Pillow only draws regular circular LED cells. No face is reconstructed.
+The default run applies the full production pipeline in order: hybrid LED
+render, cinematic crimson grade, then the restrained midtone lift.
 
 Usage:
   python3 profile/dot_portrait.py
   python3 profile/dot_portrait.py --all-variants
-  python3 profile/dot_portrait.py --variant b-hybrid --output /tmp/hybrid.png
+  python3 profile/dot_portrait.py --raw --variant b-hybrid --output /tmp/hybrid.png
 """
 from __future__ import annotations
 
 import argparse
+import tempfile
 from pathlib import Path
 
 import cv2
@@ -98,10 +101,13 @@ def sample_cells(luminance: np.ndarray, cols: int) -> np.ndarray:
     return np.clip(grid + 0.24 * (grid - base), 0.0, 1.0)
 
 
+# The silhouette follows the photographed coat, raised hand and Ace of Spades
+# card in profile/portrait.jpg so they keep the uniform LED spacing and colour.
 BODY_POLYGON = np.array([
     (0.00, 0.74), (0.10, 0.61), (0.21, 0.50), (0.33, 0.40),
-    (0.45, 0.35), (0.59, 0.34), (0.75, 0.39), (0.92, 0.47),
-    (1.00, 0.51), (1.00, 1.00), (0.00, 1.00),
+    (0.45, 0.35), (0.60, 0.335), (0.635, 0.265), (0.695, 0.215),
+    (0.90, 0.265), (0.96, 0.44), (1.00, 0.47),
+    (1.00, 1.00), (0.00, 1.00),
 ], dtype=np.float32)
 
 
@@ -241,17 +247,30 @@ def build(variant: str, output: Path) -> None:
     print(f"Wrote {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes; {variant})")
 
 
+def build_final(variant: str, output: Path) -> None:
+    """Run the complete production pipeline: render, crimson grade, midtone lift."""
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = Path(tmp) / "render.png"
+        graded = Path(tmp) / "graded.png"
+        build(variant, raw)
+        grade_existing(raw, graded)
+        lift_existing_midtones(graded, output)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--variant", choices=VARIANTS, default="c-subtle")
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--all-variants", action="store_true")
+    parser.add_argument("--raw", action="store_true", help="write the ungraded hybrid render only")
     parser.add_argument("--grade-existing", action="store_true", help="grade an existing hybrid render without rerendering dots")
     parser.add_argument("--lift-midtone", action="store_true", help="apply a non-global midtone curve to an existing graded image")
     parser.add_argument("--input", type=Path, help="existing image to grade (defaults to the production asset)")
     args = parser.parse_args()
     if args.grade_existing and args.lift_midtone:
         parser.error("use only one post-processing operation at a time")
+    if args.raw and (args.grade_existing or args.lift_midtone):
+        parser.error("--raw cannot be combined with post-processing flags")
     if args.grade_existing:
         grade_existing(args.input or OUT, args.output)
     elif args.lift_midtone:
@@ -259,9 +278,11 @@ def main() -> None:
     elif args.all_variants:
         review = HERE.parent / "assets" / "portrait-review"
         for name in VARIANTS:
-            build(name, review / f"zaid-dot-portrait-{name}.png")
-    else:
+            build_final(name, review / f"zaid-dot-portrait-{name}.png")
+    elif args.raw:
         build(args.variant, args.output)
+    else:
+        build_final(args.variant, args.output)
 
 
 if __name__ == "__main__":
