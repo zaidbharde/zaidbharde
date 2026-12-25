@@ -249,6 +249,45 @@ def lift_existing_midtones(source: Path, output: Path) -> None:
     print(f"Lifted midtones {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
 
 
+def enhance_existing(source: Path, output: Path) -> None:
+    """Add a small subject-only contrast, clarity and LED-weight lift.
+
+    The subject mask comes from the rendered LED texture itself: lit dot areas
+    have local variance, the smooth background gradient does not. The deep
+    crimson background therefore keeps its exact current values.
+    """
+    image = Image.open(source).convert("RGB")
+    if image.size != (OUT_W, OUT_H):
+        raise ValueError(f"expected {OUT_W}x{OUT_H}, got {image.size}")
+    rgb = np.asarray(image, dtype=np.float32) / 255.0
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    v = hsv[..., 2]
+    mean = cv2.GaussianBlur(v, (0, 0), 4.0)
+    var = cv2.GaussianBlur(v * v, (0, 0), 4.0) - mean * mean
+    sd = np.sqrt(np.clip(var, 0.0, None))
+    subject = np.clip((sd - 0.02) / 0.04, 0.0, 1.0)
+    subject = np.clip(cv2.GaussianBlur(subject, (0, 0), 9.0) * 1.25, 0.0, 1.0)
+
+    # Local clarity: lit cells get a little brighter, dark gaps between them
+    # stay dark, which sharpens the halftone without moving any LED centre.
+    detail = v - cv2.GaussianBlur(v, (0, 0), 4.5)
+    v2 = v + subject * 0.30 * detail
+    # Gentle midtone contrast around a low pivot; it fades in deep shadow and
+    # in the brightest cells so clothing detail survives and nothing blows out.
+    mid = np.clip(1.0 - np.abs(v2 - 0.26) / 0.42, 0.0, 1.0)
+    v2 = v2 + subject * 0.34 * mid * (v2 - 0.26)
+    # Slightly stronger red LEDs on the subject, with a compressed highlight shoulder.
+    v2 = v2 * (1.0 + 0.07 * subject)
+    v2 = np.where(v2 > 0.64, 0.64 + (v2 - 0.64) * 0.62, v2)
+    hsv[..., 2] = np.clip(v2, 0.0, 1.0)
+    # Keep antique gold and crimson rich with a small subject-only saturation lift.
+    hsv[..., 1] = np.clip(hsv[..., 1] * (1.0 + 0.06 * subject), 0.0, 1.0)
+    out = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(out * 255, 0, 255).astype(np.uint8), "RGB").save(output, optimize=True)
+    print(f"Enhanced subject {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
+
+
 def build(variant: str, output: Path) -> None:
     bgr = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
     if bgr is None:
@@ -275,9 +314,11 @@ def build_final(variant: str, output: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "render.png"
         graded = Path(tmp) / "graded.png"
+        lifted = Path(tmp) / "lifted.png"
         build(variant, raw)
         grade_existing(raw, graded)
-        lift_existing_midtones(graded, output)
+        lift_existing_midtones(graded, lifted)
+        enhance_existing(lifted, output)
 
 
 def main() -> None:
