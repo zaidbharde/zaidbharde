@@ -288,6 +288,51 @@ def enhance_existing(source: Path, output: Path) -> None:
     print(f"Enhanced subject {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
 
 
+def cinematic_existing(source: Path, output: Path) -> None:
+    """Final subtle grade: slightly lower subject exposure and deeper burgundy shadows.
+
+    Geometry, dot centres, crop and framing are untouched. Reductions are soft in
+    deep shadow and in the hottest cells so clothing detail and gold embroidery
+    stay readable; the darkest gaps keep their floor.
+    """
+    image = Image.open(source).convert("RGB")
+    if image.size != (OUT_W, OUT_H):
+        raise ValueError(f"expected {OUT_W}x{OUT_H}, got {image.size}")
+    rgb = np.asarray(image, dtype=np.float32) / 255.0
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    mean = cv2.GaussianBlur(v, (0, 0), 4.0)
+    var = cv2.GaussianBlur(v * v, (0, 0), 4.0) - mean * mean
+    sd = np.sqrt(np.clip(var, 0.0, None))
+    subject = np.clip((sd - 0.02) / 0.04, 0.0, 1.0)
+    subject = np.clip(cv2.GaussianBlur(subject, (0, 0), 9.0) * 1.25, 0.0, 1.0)
+
+    # About 9--11% lower exposure on the subject: a bit more on bright red
+    # cells, less in deep shadow so black fabric keeps its detail.
+    floor = np.clip(v / 0.20, 0.0, 1.0)
+    bright = np.clip((v - 0.25) / 0.35, 0.0, 1.0)
+    exposure = 1.0 - subject * (0.085 + 0.025 * bright) * (0.45 + 0.55 * floor)
+    v2 = v * exposure
+
+    # Deepen low crimson toward dark burgundy: a small hue step toward magenta
+    # and a slight value tail, applied to the whole portrait background too.
+    shadow = np.clip(1.0 - np.abs(v2 - 0.14) / 0.16, 0.0, 1.0)
+    h2 = (h - 2.4 * shadow) % 360.0
+    v2 = np.maximum(v2 - 0.012 * shadow, 0.0)
+
+    # Restrain the hottest red cells and their saturation slightly, then keep a
+    # soft highlight shoulder so the LED dots never read as too bright.
+    hot = subject * np.clip((v2 - 0.42) / 0.26, 0.0, 1.0)
+    hsv[..., 1] = np.clip(s * (1.0 - 0.08 * hot), 0.0, 1.0)
+    v2 = np.where(v2 > 0.58, 0.58 + (v2 - 0.58) * 0.82, v2)
+    hsv[..., 2] = np.clip(v2, 0.0, 1.0)
+    hsv[..., 0] = h2
+    out = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.clip(out * 255, 0, 255).astype(np.uint8), "RGB").save(output, optimize=True)
+    print(f"Cinematic grade {source} -> {output} ({OUT_W}x{OUT_H}, {output.stat().st_size} bytes)")
+
+
 def build(variant: str, output: Path) -> None:
     bgr = cv2.imread(str(SRC), cv2.IMREAD_COLOR)
     if bgr is None:
@@ -315,10 +360,12 @@ def build_final(variant: str, output: Path) -> None:
         raw = Path(tmp) / "render.png"
         graded = Path(tmp) / "graded.png"
         lifted = Path(tmp) / "lifted.png"
+        enhanced = Path(tmp) / "enhanced.png"
         build(variant, raw)
         grade_existing(raw, graded)
         lift_existing_midtones(graded, lifted)
-        enhance_existing(lifted, output)
+        enhance_existing(lifted, enhanced)
+        cinematic_existing(enhanced, output)
 
 
 def main() -> None:
