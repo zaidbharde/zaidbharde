@@ -67,8 +67,7 @@ def face_mask(width: int, height: int) -> np.ndarray:
 def outfit_mask(width: int, height: int) -> np.ndarray:
     """Soft tonal weighting over the photographed royal outfit (BODY_POLYGON).
 
-    This is a spatial mask only; it changes no geometry, pixels or LED centres.
-    It lets the outfit, face and background receive separate tonal treatment.
+    Spatial mask only; changes no geometry, pixels or LED centres.
     """
     mask = np.zeros((height, width), dtype=np.uint8)
     poly = (BODY_POLYGON * np.array([width, height])).astype(np.int32)
@@ -96,20 +95,7 @@ def process_photo(bgr: np.ndarray, config: dict[str, float]) -> np.ndarray:
     # Lift shadows/midtones but compress highlights so facial planes and
     # uniform embroidery remain separately readable.
     lifted = np.where(enhanced < 0.62, np.power(enhanced, 0.76), enhanced)
-    result = np.clip((0.78 * lifted + 0.22 * enhanced) * 0.90, 0.0, 1.0)
-
-    # Separate outfit treatment: darken the royal outfit (jacket, shoulders,
-    # sleeves, chest, gloves, fabric) without touching the face. Black sections
-    # are pushed deeper; bright shirt/highlight areas are compressed.
-    omask = outfit_mask(gray.shape[1], gray.shape[0])
-    result = result * (1.0 - 0.24 * omask)
-    result = np.where(omask > 0.4,
-                      np.where(result > 0.42, 0.42 + (result - 0.42) * 0.55, result),
-                      result)
-    result = np.where(omask > 0.4,
-                      np.where(result < 0.18, result * 0.70, result),
-                      result)
-    return np.clip(result, 0.0, 1.0)
+    return np.clip((0.78 * lifted + 0.22 * enhanced) * 0.90, 0.0, 1.0)
 
 
 def sample_cells(luminance: np.ndarray, cols: int) -> np.ndarray:
@@ -208,23 +194,20 @@ def grade_existing(source: Path, output: Path) -> None:
     rgb = np.asarray(image, dtype=np.float32) / 255.0
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
 
+    omask = outfit_mask(OUT_W, OUT_H)
     # 9--10% overall value reduction with a compressed highlight shoulder.
     # It removes pale/pink LEDs while retaining readable midtone separation.
-    omask = outfit_mask(OUT_W, OUT_H)
     value = hsv[..., 2]
     value = np.where(value > 0.52, 0.52 + (value - 0.52) * 0.55, value)
-    # Outfit-specific: deeper shadows, stronger highlight compression, reduced
-    # red illumination on the clothing.
-    value = np.where(omask > 0.4,
-                     np.where(value > 0.40, 0.40 + (value - 0.40) * 0.45, value),
-                     value)
-    value = np.where(omask > 0.4,
-                     np.where(value < 0.16, value * 0.60, value),
-                     value)
-    value = value * (1.0 - 0.20 * omask)
+    # Subtle outfit-only correction: slight darkening, selective shirt highlight
+    # reduction, and a small black lift to keep fabric detail.
+    value = value * (1.0 - 0.07 * omask)
+    shirt = ((omask > 0.4) & (value > 0.45)).astype(np.float32)
+    shirt = cv2.GaussianBlur(shirt, (0, 0), 8)
+    value = np.where(shirt > 0.35, np.where(value > 0.42, 0.42 + (value - 0.42) * 0.72, value), value)
+    value = np.where(omask > 0.4, np.where(value < 0.15, value + 0.025, value), value)
     hsv[..., 2] = np.clip(value * 0.86, 0.0, 1.0)
-    # Saturation: base boost, but reduced on the outfit to avoid oversaturated red.
-    sat_mult = 1.06 * (1.0 - 0.16 * omask)
+    sat_mult = 1.06 * (1.0 - 0.08 * omask)
     hsv[..., 1] = np.clip(hsv[..., 1] * sat_mult, 0.0, 1.0)
     # Shift the warm red LEDs slightly toward crimson rather than orange/pink.
     hsv[..., 0] = np.where(hsv[..., 1] > 0.15, (hsv[..., 0] - 1.8) % 360.0, hsv[..., 0])
@@ -256,12 +239,10 @@ def lift_existing_midtones(source: Path, output: Path) -> None:
     rgb = np.asarray(image, dtype=np.float32) / 255.0
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     value = hsv[..., 2]
-    omask = outfit_mask(OUT_W, OUT_H)
     # +5--7% around the readable crimson midtones; a smaller shadow lift aids
     # glasses, beard and embroidered detail without lifting black burgundy.
-    # Suppress the lift on the outfit so the darkened clothing stays dark.
-    midtone_lift = 0.062 * np.exp(-((value - 0.46) / 0.24) ** 2) * (1.0 - 0.85 * omask)
-    shadow_lift = 0.022 * np.exp(-((value - 0.16) / 0.10) ** 2) * (1.0 - 0.70 * omask)
+    midtone_lift = 0.062 * np.exp(-((value - 0.46) / 0.24) ** 2)
+    shadow_lift = 0.022 * np.exp(-((value - 0.16) / 0.10) ** 2)
     hsv[..., 2] = np.clip(value + midtone_lift + shadow_lift, 0.0, 1.0)
     output.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.clip(cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB) * 255, 0, 255).astype(np.uint8), "RGB").save(output, optimize=True)
