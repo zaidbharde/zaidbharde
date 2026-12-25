@@ -4,7 +4,7 @@
   <source media="(max-width: 720px) and (prefers-color-scheme: dark)" srcset="profile/cards/header-mobile-dark.svg">
   <source media="(max-width: 720px)" srcset="profile/cards/header-mobile-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg">
-  <img src="profile/cards/header-light.svg" width="100%" alt="ZAID - red LED dot-matrix portrait and introduction">
+  <img src="profile/cards/header-light.svg" width="100%" alt="ZAID - cinematic Ace of Spades card intro with red LED dot-matrix portrait and introduction">
 </picture>
 
 <picture>

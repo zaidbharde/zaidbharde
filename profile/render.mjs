@@ -229,22 +229,183 @@ async function portraitData() {
   return readFile(path.join(here, config.dotPortrait));
 }
 
-function portraitFrame(card, x, y, w, h, photoUri) {
-  const c = card.c;
-  const pad = 8;
-  card.defs.push(`<clipPath id="portraitClip"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22"/></clipPath>`);
+const CARD_W = 448;
+const CARD_H = 672;
+const SPADE_PATH =
+  'M0,-50 C-10,-32 -46,-10 -46,14 C-46,32 -32,42 -18,42 C-10,42 -4,37 0,28 C-2,38 -8,46 -18,52 L18,52 C8,46 2,38 0,28 C4,37 10,42 18,42 C32,42 46,32 46,14 C46,-10 10,-32 0,-50 Z';
+const HERO_REVEAL_DELAY = 8.2;
+
+function deckDefs(photoUri) {
   return (
-    `<g class="rise" style="animation-delay:.1s">` +
-      `<rect x="${x - pad}" y="${y - pad}" width="${w + pad * 2}" height="${h + pad * 2}" rx="30" fill="${c.levels[0]}" stroke="${c.border}" stroke-width="2"/>` +
-      `<image href="${photoUri}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" clip-path="url(#portraitClip)"/>` +
-      `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="none" stroke="${c.border}" stroke-width="2"/>` +
-      `<rect class="pop" x="${x - pad}" y="${y - pad}" width="18" height="18" rx="5" fill="${c.accent}" style="animation-delay:.2s"/>` +
-      `<rect class="pop" x="${x + w + pad - 18}" y="${y + h + pad - 18}" width="18" height="18" rx="5" fill="${c.accent}" style="animation-delay:.3s"/>` +
+    `<linearGradient id="cardGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a642a"/><stop offset=".25" stop-color="#d9b36a"/><stop offset=".5" stop-color="#ffe9b8"/><stop offset=".75" stop-color="#c9a15a"/><stop offset="1" stop-color="#7d5a24"/></linearGradient>` +
+    `<linearGradient id="cardBase" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0c10"/><stop offset=".55" stop-color="#140609"/><stop offset="1" stop-color="#090405"/></linearGradient>` +
+    `<radialGradient id="cardBackGlow" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#45101a"/><stop offset=".55" stop-color="#1b070c"/><stop offset="1" stop-color="#0a0406"/></radialGradient>` +
+    `<radialGradient id="iconGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e8c98a" stop-opacity=".22"/><stop offset="1" stop-color="#e8c98a" stop-opacity="0"/></radialGradient>` +
+    `<pattern id="cardLattice" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M15,0 L30,15 L15,30 L0,15 Z" fill="none" stroke="#d9b36a" stroke-width=".8" opacity=".2"/><circle cx="15" cy="15" r="1.3" fill="#d9b36a" opacity=".32"/></pattern>` +
+    `<clipPath id="portraitClip"><rect x="-208" y="-312" width="416" height="624" rx="14"/></clipPath>` +
+    `<path id="spadeGlyph" d="${SPADE_PATH}"/>` +
+    `<g id="cornerIndex"><rect x="-207" y="-313" width="50" height="72" rx="11" fill="#0a0406" opacity=".8"/>` +
+      `<text x="-182" y="-288" text-anchor="middle" font-size="28" font-weight="700" fill="url(#cardGold)">A</text>` +
+      `<use href="#spadeGlyph" transform="translate(-182 -263) scale(.22)" fill="url(#cardGold)"/>` +
+    `</g>` +
+    `<g id="portraitArt">` +
+      `<rect x="-224" y="-336" width="448" height="672" rx="26" fill="url(#cardBase)"/>` +
+      `<image href="${photoUri}" x="-208" y="-312" width="416" height="624" preserveAspectRatio="xMidYMid meet" clip-path="url(#portraitClip)"/>` +
+      `<rect x="-208" y="-312" width="416" height="624" rx="14" fill="none" stroke="url(#cardGold)" stroke-width="2" opacity=".8"/>` +
+      `<rect x="-221" y="-333" width="442" height="666" rx="24" fill="none" stroke="url(#cardGold)" stroke-width="3"/>` +
+      `<rect x="-213" y="-325" width="426" height="650" rx="19" fill="none" stroke="url(#cardGold)" stroke-width="1" opacity=".6"/>` +
+      `<use href="#cornerIndex"/>` +
+      `<use href="#cornerIndex" transform="rotate(180)"/>` +
+    `</g>` +
+    `<g id="cardBackArt">` +
+      `<rect x="-224" y="-336" width="448" height="672" rx="26" fill="url(#cardBackGlow)"/>` +
+      `<rect x="-210" y="-322" width="420" height="644" rx="18" fill="url(#cardLattice)"/>` +
+      `<rect x="-210" y="-322" width="420" height="644" rx="18" fill="none" stroke="url(#cardGold)" stroke-width="1.5" opacity=".75"/>` +
+      `<rect x="-221" y="-333" width="442" height="666" rx="24" fill="none" stroke="url(#cardGold)" stroke-width="3"/>` +
+      `<rect x="-213" y="-325" width="426" height="650" rx="19" fill="none" stroke="url(#cardGold)" stroke-width="1" opacity=".6"/>` +
+      `<circle cx="0" cy="-26" r="118" fill="#0d0507" stroke="url(#cardGold)" stroke-width="2.5"/>` +
+      `<circle cx="0" cy="-26" r="104" fill="none" stroke="url(#cardGold)" stroke-width="1" opacity=".65"/>` +
+      `<use href="#spadeGlyph" transform="translate(0 -30) scale(1.42)" fill="url(#cardGold)"/>` +
+      `<path d="M-72,148 H-24 M24,148 H72" stroke="url(#cardGold)" stroke-width="1.2" opacity=".7" fill="none"/>` +
+      `<path d="M0,138 l8,10 -8,10 -8,-10 z" fill="url(#cardGold)"/>` +
+      `<text x="0" y="198" text-anchor="middle" font-size="24" font-weight="700" letter-spacing="9" fill="url(#cardGold)">ZAID</text>` +
+      `<path d="M-92,228 H92" stroke="url(#cardGold)" stroke-width="1" opacity=".55" fill="none"/>` +
+      `<use href="#spadeGlyph" transform="translate(-180 -290) scale(.26)" fill="url(#cardGold)" opacity=".9"/>` +
+      `<use href="#spadeGlyph" transform="translate(180 -290) scale(.26)" fill="url(#cardGold)" opacity=".9"/>` +
+      `<use href="#spadeGlyph" transform="translate(-180 290) rotate(180) scale(.26)" fill="url(#cardGold)" opacity=".9"/>` +
+      `<use href="#spadeGlyph" transform="translate(180 290) rotate(180) scale(.26)" fill="url(#cardGold)" opacity=".9"/>` +
     `</g>`
   );
 }
 
-function nameGrid(card, { nx0, ny0, nCell, nGap, T }) {
+function devCardMarkup(k, side, iconKey, label, staticTransform) {
+  const icon = icons[iconKey];
+  const sx = side * 158;
+  return (
+    `<g class="card-pos dev-card deck-card-${k}" opacity="0" transform="${staticTransform}">` +
+      `<rect x="-224" y="-336" width="448" height="672" rx="26" fill="url(#cardBase)"/>` +
+      `<rect x="-221" y="-333" width="442" height="666" rx="24" fill="none" stroke="url(#cardGold)" stroke-width="3"/>` +
+      `<rect x="-213" y="-325" width="426" height="650" rx="19" fill="none" stroke="url(#cardGold)" stroke-width="1" opacity=".6"/>` +
+      `<circle cx="${sx}" cy="-112" r="78" fill="url(#iconGlow)"/>` +
+      `<path d="${icon.path}" fill="url(#cardGold)" transform="translate(${r(sx - 46)} -158) scale(${r(92 / 24)})"/>` +
+      `<text x="${sx}" y="-32" text-anchor="middle" font-size="16" font-weight="700" letter-spacing="3" fill="url(#cardGold)" opacity=".9">${esc(label)}</text>` +
+      `<path d="M${sx - 32},-12 H${sx + 32}" stroke="url(#cardGold)" stroke-width="1" opacity=".6" fill="none"/>` +
+      `<use href="#spadeGlyph" transform="translate(${side * 180} -292) scale(.24)" fill="url(#cardGold)" opacity=".85"/>` +
+      `<use href="#spadeGlyph" transform="translate(${side * 180} 292) rotate(180) scale(.24)" fill="url(#cardGold)" opacity=".85"/>` +
+    `</g>`
+  );
+}
+
+const poseCss = (p) =>
+  `translate(${r(p.px)}px,${r(p.py)}px) rotate(${r(p.rot)}deg) scale(${r(p.s)}) translate(0px,-336px)`;
+
+function buildHeroDeck(card, { fcx, fcy, finalW, mobile, photoUri }) {
+  const sF = finalW / CARD_W;
+  const fanS = sF * 0.56;
+  const finalPivotY = fcy + (CARD_H / 2) * sF;
+  const fanY = mobile ? 620 : 640;
+  const restY = fanY + (mobile ? 70 : 90);
+  const preFlipS = sF * 0.72;
+  const preFlipY = fcy + (mobile ? 16 : 12) + (CARD_H / 2) * preFlipS;
+  const I = 10;
+  const pct = (t) => r((t / I) * 100);
+  const finalPose = { px: fcx, py: finalPivotY, rot: 0, s: sF };
+  const staticTransform = `translate(${r(fcx)},${r(finalPivotY)}) rotate(0) scale(${r(sF)}) translate(0,-336)`;
+  const startRots = [-32, 24, -12, 28, -20];
+  const fallWindows = [[0.0, 1.48], [0.24, 1.70], [0.44, 1.90], [0.30, 1.76], [0.08, 1.54]];
+  const fanStarts = [3.68, 3.76, 3.84, 3.76, 3.68];
+
+  card.track('A');
+  card.track('ZAID');
+  card.track('PYTSRSLX');
+  card.defs.push(deckDefs(photoUri));
+
+  const frame = (t, o, p, ease) =>
+    `${pct(t)}%{opacity:${o};transform:${poseCss(p)}${ease ? `;animation-timing-function:${ease}` : ''}}`;
+  const css = [];
+  for (let k = 0; k < 5; k++) {
+    const o = k - 2;
+    const start = { px: fcx + o * (mobile ? 112 : 156), py: -60, rot: startRots[k], s: fanS };
+    const land = { px: fcx + o * 2, py: restY - k * 1.6, rot: 11, s: fanS };
+    const landOver = { ...land, py: land.py + 6, rot: 13 };
+    const upright = { px: fcx + o * 1.5, py: fanY - k * 1.2, rot: 0, s: fanS };
+    const fan = { px: fcx, py: fanY, rot: o * 11, s: fanS };
+    const [fs, fe] = fallWindows[k];
+    const fanStart = fanStarts[k];
+    const fanEnd = fanStart + 1.05;
+    const frames = [[0, 0, start]];
+    if (fs > 0) frames.push([fs, 0, start]);
+    frames.push([fs + 0.12, 1, start, 'cubic-bezier(.36,0,.78,.62)']);
+    frames.push([fe, 1, landOver, 'cubic-bezier(.22,.8,.3,1)']);
+    frames.push([fe + 0.14, 1, land]);
+    frames.push([2.2, 1, land, 'cubic-bezier(.25,.7,.25,1)']);
+    frames.push([3.4, 1, upright]);
+    frames.push([fanStart, 1, upright, 'cubic-bezier(.22,.86,.3,1)']);
+    frames.push([fanEnd, 1, fan]);
+    if (k === 2) {
+      const preFlip = { px: fcx, py: preFlipY, rot: 0, s: preFlipS };
+      const finalOver = { px: fcx, py: finalPivotY, rot: 0, s: sF * 1.012 };
+      frames.push([5.75, 1, fan, 'cubic-bezier(.2,.78,.25,1)']);
+      frames.push([6.65, 1, preFlip]);
+      frames.push([8.2, 1, preFlip, 'cubic-bezier(.22,.8,.28,1)']);
+      frames.push([9.0, 1, finalOver]);
+      frames.push([9.2, 1, finalPose]);
+      frames.push([10, 1, finalPose]);
+    } else {
+      const collapse = { px: fcx + o * 10, py: fanY - 12, rot: o * 4, s: fanS * 0.9 };
+      const collapseEnd = 6.38 + Math.abs(o) * 0.05;
+      frames.push([5.75, 1, fan, 'cubic-bezier(.4,0,.3,1)']);
+      frames.push([collapseEnd, 0, collapse]);
+      frames.push([10, 0, collapse]);
+    }
+    css.push(`@keyframes deckCard${k}{${frames.map(([t, o2, p, ease]) => frame(t, o2, p, ease)).join('')}}`);
+  }
+  css.push(
+    `@media (prefers-reduced-motion: no-preference){` +
+      `.card-pos{transform-box:view-box;transform-origin:0 0;animation-duration:10s;animation-fill-mode:both;animation-iteration-count:1;animation-timing-function:linear}` +
+      [0, 1, 2, 3, 4].map((k) => `.deck-card-${k}{animation-name:deckCard${k}}`).join('') +
+      `.flip-intro,.flip-loop{transform-box:fill-box;transform-origin:center}` +
+      `.flip-intro{animation:flipIntro 10s linear 1 both}` +
+      `.back-intro-vis{animation:introBackVis 10s linear 1 both}` +
+      `.portrait-intro-vis{animation:introPortraitVis 10s linear 1 both}` +
+      `.flip-loop{animation:loopFlip 6s linear 15s infinite both}` +
+      `.portrait-loop-vis{animation:loopPortraitVis 6s linear 15s infinite both}` +
+      `.back-loop-vis{animation:loopBackVis 6s linear 15s infinite both}` +
+      `.hero-right{animation:heroReveal 10s linear 1 both}` +
+      `@keyframes flipIntro{0%,67%{transform:scaleX(1);animation-timing-function:cubic-bezier(.55,0,.85,.4)}74%{transform:scaleX(.02);animation-timing-function:cubic-bezier(.15,.65,.3,1)}82%,100%{transform:scaleX(1)}}` +
+      `@keyframes introBackVis{0%,73.9%{opacity:1}74%,100%{opacity:0}}` +
+      `@keyframes introPortraitVis{0%,73.9%{opacity:0}74%,100%{opacity:1}}` +
+      `@keyframes loopFlip{0%,5%{transform:scaleX(1);animation-timing-function:cubic-bezier(.55,0,.85,.4)}10%{transform:scaleX(.02);animation-timing-function:cubic-bezier(.15,.65,.3,1)}16%,21%{transform:scaleX(1);animation-timing-function:cubic-bezier(.55,0,.85,.4)}26%{transform:scaleX(.02);animation-timing-function:cubic-bezier(.15,.65,.3,1)}32%,100%{transform:scaleX(1)}}` +
+      `@keyframes loopPortraitVis{0%,9.9%{opacity:1}10%,25.9%{opacity:0}26%,100%{opacity:1}}` +
+      `@keyframes loopBackVis{0%,9.9%{opacity:0}10%,25.9%{opacity:1}26%,100%{opacity:0}}` +
+      `@keyframes heroReveal{0%,82%{opacity:0}86%,100%{opacity:1}}` +
+    `}`
+  );
+  card.css.push(css.join(''));
+
+  const sides = [
+    [0, -1, 'siPython', 'PY'],
+    [4, 1, 'siLinux', 'LX'],
+    [1, -1, 'siTypescript', 'TS'],
+    [3, 1, 'siRust', 'RS'],
+  ];
+  for (const [k, side, iconKey, label] of sides) {
+    card.add(devCardMarkup(k, side, iconKey, label, staticTransform));
+  }
+  card.add(
+    `<g class="card-pos deck-card-2" transform="${staticTransform}">` +
+      `<g class="flip-intro">` +
+        `<g class="back-intro-vis"><use href="#cardBackArt"/></g>` +
+        `<g class="portrait-intro-vis"><g class="flip-loop">` +
+          `<g class="portrait-loop-vis"><use href="#portraitArt"/></g>` +
+          `<g class="back-loop-vis" opacity="0"><use href="#cardBackArt"/></g>` +
+        `</g></g>` +
+      `</g>` +
+    `</g>`
+  );
+}
+
+function nameGrid(card, { nx0, ny0, nCell, nGap, T, baseDelay = 0 }) {
   const c = card.c;
   const L = c.levels;
   const name = (config.shortName || config.username).toUpperCase().slice(0, 8);
@@ -278,14 +439,14 @@ function nameGrid(card, { nx0, ny0, nCell, nGap, T }) {
       const y = ny0 + row * nStep;
       const key = `${gx},${row}`;
       if (letterAt.has(key)) {
-        const delay = r(0.8 + (gx + pad) * 0.05);
+        const delay = r(baseDelay + 0.8 + (gx + pad) * 0.05);
         nameParts.push(
           `<rect class="nl" x="${r(x)}" y="${r(y)}" width="${nCell}" height="${nCell}" rx="${r(nCell * 0.22)}" fill="${L[4]}" style="animation-delay:${delay}s"/>`
         );
       } else {
         const roll = nrnd();
         const lvl = roll < 0.55 ? 0 : 1;
-        const delay = r(0.1 + ((gx + pad) * 0.03 + row * 0.012));
+        const delay = r(baseDelay + 0.1 + ((gx + pad) * 0.03 + row * 0.012));
         nameParts.push(
           `<rect class="pop" x="${r(x)}" y="${r(y)}" width="${nCell}" height="${nCell}" rx="${r(nCell * 0.22)}" fill="${L[lvl]}" style="animation-delay:${delay}s"/>`
         );
@@ -297,7 +458,7 @@ function nameGrid(card, { nx0, ny0, nCell, nGap, T }) {
   );
   card.add(nameParts.join(''));
   card.add(
-    `<rect class="sweep" x="${r(nx0 - 55)}" y="${r(ny0 - 12)}" width="110" height="${r(nameH + 24)}" rx="10" fill="url(#sweepGrad)" opacity="0"/>`
+    `<rect class="sweep" x="${r(nx0 - 55)}" y="${r(ny0 - 12)}" width="110" height="${r(nameH + 24)}" rx="10" fill="url(#sweepGrad)" opacity="0" style="animation-delay:${baseDelay}s"/>`
   );
   return { nameW, nameH };
 }
@@ -308,22 +469,24 @@ async function headerCard(mode, photoUri) {
   const card = new Card(1280, 760, mode);
   card.css.push(motion(T));
 
-  // A 448px 2:3 frame renders at about 268px in the observed GitHub desktop
-  // column, so the face has materially more room than the prior ~230px frame.
-  card.add(portraitFrame(card, 48, 44, 448, 672, photoUri));
+  // Left: 448px 2:3 card area (48,44)-(496,716) held by the Ace of Spades deck intro.
+  buildHeroDeck(card, { fcx: 272, fcy: 380, finalW: 448, mobile: false, photoUri });
 
-  // right: name + intro, vertically balanced with the portrait
+  // right: name + intro, vertically balanced with the portrait; revealed by the existing ZAID animation after the intro
   const nx = 536;
-  card.add(card.text(nx, 166, '// whoami', { size: 16, fill: c.muted, ls: 0.5, cls: 'rise', style: 'animation-delay:.1s' }));
-  nameGrid(card, { nx0: nx, ny0: 196, nCell: 14, nGap: 3, T });
+  const base = HERO_REVEAL_DELAY;
+  card.add(`<g class="hero-right">`);
+  card.add(card.text(nx, 166, '// whoami', { size: 16, fill: c.muted, ls: 0.5, cls: 'rise', style: `animation-delay:${r(base + 0.1)}s` }));
+  nameGrid(card, { nx0: nx, ny0: 196, nCell: 14, nGap: 3, T, baseDelay: base });
 
   const lines = wrapText(config.role, 38, 2);
   lines.forEach((line, i) => {
-    card.add(card.text(nx, 390 + i * 40, line, { size: 30, weight: 700, fill: c.text, cls: 'rise', style: `animation-delay:${r(1.4 + i * 0.12)}s` }));
+    card.add(card.text(nx, 390 + i * 40, line, { size: 30, weight: 700, fill: c.text, cls: 'rise', style: `animation-delay:${r(base + 1.4 + i * 0.12)}s` }));
   });
-  card.add(card.text(nx, 498, config.location, { size: 18, fill: c.muted, ls: 3, cls: 'rise', style: 'animation-delay:1.7s' }));
-  card.add(`<rect x="${nx}" y="514" width="12" height="12" rx="3" fill="${c.accent}" class="pop" style="animation-delay:1.9s"/>`);
-  card.add(card.text(nx + 22, 526, `@${config.username}`, { size: 17, fill: c.muted, cls: 'rise', style: 'animation-delay:1.95s' }));
+  card.add(card.text(nx, 498, config.location, { size: 18, fill: c.muted, ls: 3, cls: 'rise', style: `animation-delay:${r(base + 1.7)}s` }));
+  card.add(`<rect x="${nx}" y="514" width="12" height="12" rx="3" fill="${c.accent}" class="pop" style="animation-delay:${r(base + 1.9)}s"/>`);
+  card.add(card.text(nx + 22, 526, `@${config.username}`, { size: 17, fill: c.muted, cls: 'rise', style: `animation-delay:${r(base + 1.95)}s` }));
+  card.add(`</g>`);
 
   return { svg: await card.finish('Full portrait and introduction'), w: 1280, h: 760 };
 }
@@ -334,22 +497,25 @@ async function headerMobileCard(mode, photoUri) {
   const card = new Card(640, 1040, mode);
   card.css.push(motion(T));
 
-  // stacked layout for narrow screens: portrait above, intro below
-  card.add(portraitFrame(card, 128, 44, 384, 576, photoUri));
+  // stacked layout for narrow screens: 384x576 card area (128,44)-(512,620) held by the Ace of Spades deck intro
+  buildHeroDeck(card, { fcx: 320, fcy: 332, finalW: 384, mobile: true, photoUri });
 
-  card.add(card.text(320, 674, '// whoami', { size: 15, fill: c.muted, ls: 0.5, anchor: 'middle', cls: 'rise', style: 'animation-delay:.1s' }));
-  nameGrid(card, { nx0: 125.5, ny0: 696, nCell: 12, nGap: 2.5, T });
+  const base = HERO_REVEAL_DELAY;
+  card.add(`<g class="hero-right">`);
+  card.add(card.text(320, 674, '// whoami', { size: 15, fill: c.muted, ls: 0.5, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(base + 0.1)}s` }));
+  nameGrid(card, { nx0: 125.5, ny0: 696, nCell: 12, nGap: 2.5, T, baseDelay: base });
 
   const lines = wrapText(config.role, 34, 2);
   lines.forEach((line, i) => {
-    card.add(card.text(320, 858 + i * 36, line, { size: 27, weight: 700, fill: c.text, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(1.4 + i * 0.12)}s` }));
+    card.add(card.text(320, 858 + i * 36, line, { size: 27, weight: 700, fill: c.text, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(base + 1.4 + i * 0.12)}s` }));
   });
-  card.add(card.text(320, 952, config.location, { size: 19, fill: c.muted, ls: 2.5, anchor: 'middle', cls: 'rise', style: 'animation-delay:1.7s' }));
+  card.add(card.text(320, 952, config.location, { size: 19, fill: c.muted, ls: 2.5, anchor: 'middle', cls: 'rise', style: `animation-delay:${r(base + 1.7)}s` }));
   const handle = `@${config.username}`;
   const handleW = handle.length * 10.4;
   const hx = (640 - (12 + 10 + handleW)) / 2;
-  card.add(`<rect x="${r(hx)}" y="974" width="12" height="12" rx="3" fill="${c.accent}" class="pop" style="animation-delay:1.9s"/>`);
-  card.add(card.text(r(hx + 22), 986, handle, { size: 17, fill: c.muted, cls: 'rise', style: 'animation-delay:1.95s' }));
+  card.add(`<rect x="${r(hx)}" y="974" width="12" height="12" rx="3" fill="${c.accent}" class="pop" style="animation-delay:${r(base + 1.9)}s"/>`);
+  card.add(card.text(r(hx + 22), 986, handle, { size: 17, fill: c.muted, cls: 'rise', style: `animation-delay:${r(base + 1.95)}s` }));
+  card.add(`</g>`);
 
   return { svg: await card.finish('Full portrait and introduction'), w: 640, h: 1040 };
 }
@@ -1091,7 +1257,7 @@ const { data, isSample } = await loadData();
 const photoUri = `data:image/png;base64,${(await portraitData()).toString('base64')}`;
 
 const alts = {
-  header: `${config.shortName} - red LED dot-matrix portrait and introduction`,
+  header: `${config.shortName} - cinematic Ace of Spades card intro with red LED dot-matrix portrait and introduction`,
   about: 'Git log of recent work and learning',
   stack: `Tools: ${config.stack.join(', ')}`,
   stats: 'GitHub stats: commit contributions, pull requests, issues, stars and public repositories',
