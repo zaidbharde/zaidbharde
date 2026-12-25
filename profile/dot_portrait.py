@@ -42,7 +42,7 @@ VARIANTS = {
 STOPS = [
     (0.00, (18, 3, 5)), (0.10, (48, 4, 7)), (0.22, (105, 7, 10)),
     (0.38, (172, 11, 13)), (0.54, (226, 20, 17)), (0.68, (255, 54, 28)),
-    (0.82, (255, 112, 58)), (0.93, (255, 166, 90)), (1.00, (255, 211, 136)),
+    (0.82, (235, 78, 42)), (0.93, (205, 52, 34)), (1.00, (175, 40, 28)),
 ]
 
 
@@ -83,7 +83,7 @@ def process_photo(bgr: np.ndarray, config: dict[str, float]) -> np.ndarray:
     # Lift shadows/midtones but compress highlights so facial planes and
     # uniform embroidery remain separately readable.
     lifted = np.where(enhanced < 0.62, np.power(enhanced, 0.76), enhanced)
-    return np.clip(0.78 * lifted + 0.22 * enhanced, 0.0, 1.0)
+    return np.clip((0.78 * lifted + 0.22 * enhanced) * 0.90, 0.0, 1.0)
 
 
 def sample_cells(luminance: np.ndarray, cols: int) -> np.ndarray:
@@ -134,13 +134,15 @@ def render(grids: dict[str, np.ndarray], config: dict[str, float]) -> Image.Imag
     distance = np.sqrt(((x - canvas_w * 0.47) / canvas_w) ** 2 + ((y - canvas_h * 0.32) / canvas_h) ** 2)
     vignette = np.clip(1.0 - 0.35 * distance, 0.58, 1.0)
     bg = np.zeros((canvas_h, canvas_w, 3), dtype=np.uint8)
-    bg[..., 0] = (13 + 15 * vignette).astype(np.uint8)
-    bg[..., 1] = (2 + 3 * vignette).astype(np.uint8)
-    bg[..., 2] = (3 + 3 * vignette).astype(np.uint8)
+    bg[..., 0] = (18 + 22 * vignette).astype(np.uint8)
+    bg[..., 1] = (3 + 4 * vignette).astype(np.uint8)
+    bg[..., 2] = (4 + 4 * vignette).astype(np.uint8)
     image = Image.fromarray(bg, "RGB")
     draw = ImageDraw.Draw(image)
     radii = {"face": 0.365, "hair": 0.315, "uniform": 0.285, "background": 0.255}
     for region, grid in grids.items():
+        if region == "background":
+            continue
         rows, cols = grid.shape
         pitch = canvas_w / cols
         colors = palette(grid)
@@ -183,9 +185,9 @@ def grade_existing(source: Path, output: Path) -> None:
     # 9--10% overall value reduction with a compressed highlight shoulder.
     # It removes pale/pink LEDs while retaining readable midtone separation.
     value = hsv[..., 2]
-    value = np.where(value > 0.58, 0.58 + (value - 0.58) * 0.64, value)
-    hsv[..., 2] = np.clip(value * 0.91, 0.0, 1.0)
-    hsv[..., 1] = np.clip(hsv[..., 1] * 1.13, 0.0, 1.0)
+    value = np.where(value > 0.52, 0.52 + (value - 0.52) * 0.55, value)
+    hsv[..., 2] = np.clip(value * 0.86, 0.0, 1.0)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.06, 0.0, 1.0)
     # Shift the warm red LEDs slightly toward crimson rather than orange/pink.
     hsv[..., 0] = np.where(hsv[..., 1] > 0.15, (hsv[..., 0] - 1.8) % 360.0, hsv[..., 0])
     graded = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
@@ -195,7 +197,7 @@ def grade_existing(source: Path, output: Path) -> None:
     yy, xx = np.ogrid[:OUT_H, :OUT_W]
     face = (((xx / OUT_W - 0.47) / 0.185) ** 2 + ((yy / OUT_H - 0.285) / 0.155) ** 2)
     face_weight = cv2.GaussianBlur((face <= 1.0).astype(np.float32), (0, 0), 28)
-    face_weight = np.clip(face_weight * 0.24, 0.0, 0.24)[..., None]
+    face_weight = np.clip(face_weight * 0.30, 0.0, 0.30)[..., None]
     graded = graded * (1.0 - face_weight) + rgb * face_weight
 
     output.parent.mkdir(parents=True, exist_ok=True)

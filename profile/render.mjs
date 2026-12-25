@@ -143,11 +143,11 @@ function motion(T, extra = '') {
   return (
     `@media (prefers-reduced-motion: no-preference){` +
     `.pop,.flip,.drop,.hot,.nl,.bfill{transform-box:fill-box;transform-origin:center}` +
-    `@keyframes pop{0%{opacity:0;transform:scale(.2)}4%{opacity:1;transform:scale(1.14)}6%{opacity:1;transform:scale(1)}96%{opacity:1;transform:scale(1)}98%{opacity:0;transform:scale(.2)}100%{opacity:0;transform:scale(.2)}}` +
+    `@keyframes pop{0%{opacity:0;transform:scale(.3)}5%{opacity:1;transform:scale(1.08)}7%{opacity:1;transform:scale(1)}96%{opacity:1;transform:scale(1)}98%{opacity:0;transform:scale(.3)}100%{opacity:0;transform:scale(.3)}}` +
     `@keyframes rise{0%{opacity:0;transform:translateY(10px)}5%{opacity:1;transform:translateY(0)}96%{opacity:1;transform:translateY(0)}98%{opacity:0;transform:translateY(-6px)}100%{opacity:0;transform:translateY(-6px)}}` +
     `@keyframes drop{0%{opacity:0;transform:translateY(-46px)}4%{opacity:1;transform:translateY(5px)}6%{opacity:1;transform:translateY(0)}96%{opacity:1;transform:translateY(0)}98%{opacity:0;transform:translateY(-30px)}100%{opacity:0;transform:translateY(-30px)}}` +
     `@keyframes flip{0%{opacity:0;transform:scaleX(.05) scaleY(.7)}5%{opacity:1;transform:scaleX(1.1) scaleY(1.04)}7%{opacity:1;transform:scaleX(1) scaleY(1)}96%{opacity:1;transform:scaleX(1) scaleY(1)}98%{opacity:0;transform:scaleX(.05) scaleY(.7)}100%{opacity:0;transform:scaleX(.05) scaleY(.7)}}` +
-    `.pop{animation:pop ${T}s linear infinite both}.rise{animation:rise ${T}s linear infinite both}.drop{animation:drop ${T}s linear infinite both}.flip{animation:flip ${T}s linear infinite both}` +
+    `.pop{animation:pop ${T}s cubic-bezier(.22,.61,.36,1) infinite both}.rise{animation:rise ${T}s cubic-bezier(.22,.61,.36,1) infinite both}.drop{animation:drop ${T}s cubic-bezier(.22,.61,.36,1) infinite both}.flip{animation:flip ${T}s cubic-bezier(.22,.61,.36,1) infinite both}` +
     extra +
     `}`
   );
@@ -417,10 +417,10 @@ function nameGrid(card, { nx0, ny0, nCell, nGap, T, baseDelay = 0 }) {
   const nameH = 7 * nStep - nGap;
   card.css.push(
     `@media (prefers-reduced-motion: no-preference){` +
-      `@keyframes nl{0%,8%{fill:${L[1]};opacity:.55;transform:scale(.72)}12%{fill:${L[4]};opacity:1;transform:scale(1.4)}16%,96%{fill:${L[4]};opacity:1;transform:scale(1)}98%,100%{fill:${L[1]};opacity:.55;transform:scale(.72)}}` +
-      `.nl{animation:nl ${T}s linear infinite both}` +
-      `@keyframes sweep{0%,30%{opacity:0;transform:translateX(0)}33%{opacity:.6}49%{transform:translateX(${nameW + 40}px);opacity:.5}52%,100%{opacity:0;transform:translateX(${nameW + 40}px)}}` +
-      `.sweep{animation:sweep ${T}s linear infinite both}` +
+      `@keyframes nl{0%,6%{fill:${L[1]};opacity:.5;transform:scale(.78);animation-timing-function:cubic-bezier(.22,.61,.36,1)}10%{fill:${L[4]};opacity:1;transform:scale(1.12)}14%,94%{fill:${L[4]};opacity:1;transform:scale(1)}97%,100%{fill:${L[1]};opacity:.5;transform:scale(.78)}}` +
+      `.nl{animation:nl ${T}s cubic-bezier(.22,.61,.36,1) infinite both}` +
+      `@keyframes sweep{0%,28%{opacity:0;transform:translateX(0);animation-timing-function:cubic-bezier(.22,.61,.36,1)}34%{opacity:.38}46%{transform:translateX(${nameW + 40}px);opacity:.3;animation-timing-function:cubic-bezier(.22,.61,.36,1)}52%,100%{opacity:0;transform:translateX(${nameW + 40}px)}}` +
+      `.sweep{animation:sweep ${T}s cubic-bezier(.22,.61,.36,1) infinite both}` +
       `}`
   );
   const letterAt = new Map();
@@ -454,11 +454,11 @@ function nameGrid(card, { nx0, ny0, nCell, nGap, T, baseDelay = 0 }) {
     }
   }
   card.defs.push(
-    `<linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>`
+    `<linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5a6a" stop-opacity="0"/><stop offset="0.35" stop-color="#ff6b7a" stop-opacity="0.22"/><stop offset="0.5" stop-color="#ffe7e2" stop-opacity="0.34"/><stop offset="0.65" stop-color="#ff6b7a" stop-opacity="0.22"/><stop offset="1" stop-color="#ff5a6a" stop-opacity="0"/></linearGradient>`
   );
   card.add(nameParts.join(''));
   card.add(
-    `<rect class="sweep" x="${r(nx0 - 55)}" y="${r(ny0 - 12)}" width="110" height="${r(nameH + 24)}" rx="10" fill="url(#sweepGrad)" opacity="0" style="animation-delay:${baseDelay}s"/>`
+    `<rect class="sweep" x="${r(nx0 - 20)}" y="${r(ny0 - 6)}" width="40" height="${r(nameH + 12)}" rx="6" fill="url(#sweepGrad)" opacity="0" style="animation-delay:${baseDelay}s"/>`
   );
   return { nameW, nameH };
 }
